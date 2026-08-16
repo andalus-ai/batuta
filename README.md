@@ -1,3 +1,6 @@
+[![Publish to Maven Central](https://github.com/bhangun/batuta/actions/workflows/deploy-maven.yml/badge.svg)](https://github.com/bhangun/batuta/actions/workflows/deploy-maven.yml)  
+[![Latest Release](https://img.shields.io/github/v/tag/bhangun/batuta?sort=semver)](https://github.com/bhangun/batuta/releases/latest)
+
 # Batuta - Wayang Browser Agent
 
 Batuta is a **Browser Automation Platform** that enables programmatic control over web browsers for AI coding agents. It provides a robust, latency-free framework for automating browser interactions, managing browser sessions, and exposing these capabilities via the standard Model Context Protocol (MCP) or directly as an Embedded Java API.
