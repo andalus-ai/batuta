@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>tech.kayys.batuta</groupId>
+    <artifactId>batuta-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>batuta-api</artifactId>
+  <packaging>jar</packaging>
+
+  <name>Wayang Browser Agent :: API</name>
+  <description>
+    Pure contract module: interfaces, DTOs (records), enums and the
+    exception hierarchy for the Browser Agent subsystem. Intentionally
+    has zero third-party dependencies and zero implementation classes so
+    that every downstream module (runtime, playwright, tools, executor,
+    planner, plugin) depends only on stable, replaceable abstractions.
+    No Playwright, no Quarkus/CDI, no Jackson annotations here.
+  </description>
+
+  <dependencies>
+    <!-- Test-only dependencies. Main sources have NO third-party deps. -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>
