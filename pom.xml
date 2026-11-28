@@ -6,10 +6,8 @@
 
   <!--
     In the real Wayang monorepo this parent would itself inherit from
-    io.wayang:wayang-parent (which supplies the Quarkus BOM, CDI, Jackson,
-    SmallRye Config, and shared plugin management). It is left standalone
-    here so this subsystem can be reviewed and built in isolation; wiring
-    it under wayang-parent is a one-line <parent> change.
+    io.wayang:wayang-parent. It remains standalone so this subsystem can be
+    reviewed and built independently.
   -->
   <groupId>tech.kayys.batuta</groupId>
   <artifactId>batuta-parent</artifactId>
@@ -37,8 +35,6 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <!-- Keep Java 21 as the currently declared compatibility baseline until
-         the toolchain and CI matrix are deliberately upgraded together. -->
     <maven.compiler.release>21</maven.compiler.release>
     <java.version>21</java.version>
 
@@ -85,13 +81,6 @@
         <groupId>com.fasterxml.jackson.core</groupId>
         <artifactId>jackson-databind</artifactId>
         <version>${jackson.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>tech.kayys.batuta</groupId>
-        <artifactId>batuta-bom</artifactId>
-        <version>${project.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
       </dependency>
       <dependency>
         <groupId>tech.kayys.batuta</groupId>
