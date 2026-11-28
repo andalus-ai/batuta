@@ -1,85 +1,107 @@
-[![Publish to Maven Central](https://github.com/bhangun/batuta/actions/workflows/deploy-maven.yml/badge.svg)](https://github.com/bhangun/batuta/actions/workflows/deploy-maven.yml)  
-[![Latest Release](https://img.shields.io/github/v/tag/bhangun/batuta?sort=semver)](https://github.com/bhangun/batuta/releases/latest)
+[![Publish](https://github.com/andalus-ai/batuta/actions/workflows/deploy-maven.yml/badge.svg)](https://github.com/andalus-ai/batuta/actions/workflows/deploy-maven.yml)
+[![Latest Release](https://img.shields.io/github/v/tag/andalus-ai/batuta?sort=semver)](https://github.com/andalus-ai/batuta/releases/latest)
 
-# Batuta - Wayang Browser Agent
+# Batuta — Java Automation Platform
 
-Batuta is a **Browser Automation Platform** that enables programmatic control over web browsers for AI coding agents. It provides a robust, latency-free framework for automating browser interactions, managing browser sessions, and exposing these capabilities via the standard Model Context Protocol (MCP) or directly as an Embedded Java API.
+Batuta is a modular Java automation platform for **browser and desktop automation**. It provides typed Java APIs, execution runtimes, replaceable providers and optional integrations such as the Model Context Protocol (MCP).
+
+Batuta is an automation execution platform, not an autonomous agent orchestrator. It can be embedded in ordinary Java applications or used by agent frameworks such as Andalus.
+
+> **Current implementation status:** browser automation is implemented through the existing Chromium/CDP modules. Desktop automation is the next capability being introduced; its APIs and providers are not yet available.
 
 ## Architecture
 
-Batuta is split into highly modular, decoupled Maven components:
+Batuta is organized around independently selectable automation capabilities:
 
-| Module | Responsibility |
-|---|---|
-| `batuta-api` | Pure contract module. Interfaces, DTOs (records), enums, and exception hierarchy. Zero third-party dependencies, zero implementation classes. |
-| `batuta-runtime` | Provider-agnostic implementations of the session/context/page lifecycle plumbing (session store, expiration sweep, state machines). |
-| `batuta-chromium` | The Chromium Provider. Connects to local Chrome/Chromium via Chrome DevTools Protocol (CDP) WebSocket, bypassing high-level wrappers like Puppeteer/Playwright for maximum stealth and lowest latency. |
-| `batuta-tools` | The Java `BrowserAction` implementations (`NavigateAction`, `ClickAction`, etc.) and MCP Schema generators. |
-| `batuta-mcp` | The MCP Server and Embedded Java API. Exposes all browser tools to agents over JSON-RPC 2.0 (`stdio` / `HTTP`) or in-memory map dispatch. |
+| Capability / module | Responsibility | Status |
+|---|---|---|
+| `batuta-bom` | Maven dependency alignment for Batuta modules | Initial module |
+| `batuta-api` | Existing browser contracts and DTOs | Implemented |
+| `batuta-runtime` | Browser session/context/page lifecycle | Implemented |
+| `batuta-chromium` | Chromium provider using the Chrome DevTools Protocol (CDP) | Implemented |
+| `batuta-tools` | Typed browser actions and tool descriptors | Implemented |
+| `batuta-mcp` | MCP server and embedded browser tool client | Implemented |
+| `batuta-desktop-api` | Desktop applications, windows, controls and input contracts | Planned |
+| `batuta-desktop-runtime` | Desktop session and provider lifecycle | Planned |
+| `batuta-desktop-macos` | macOS accessibility and interaction provider | Planned |
+| `batuta-desktop-windows` | Windows UI Automation provider | Planned |
+| `batuta-desktop-linux` | Linux accessibility and interaction provider | Planned |
 
-## Quick Start
+Browser and desktop APIs remain domain-specific. Only genuinely equivalent concepts—such as capability descriptors, execution metadata, cancellation and evidence references—may be shared. A browser page is not a desktop window, and the public API should preserve that distinction.
 
-### 1. Embedded Java API (Lowest Latency)
-If you are building a Java application and want to embed Batuta directly, use `batuta-mcp`. This bypasses all JSON-RPC serialization overhead.
+See [the automation platform architecture](docs/architecture/batuta-automation-platform.md) for module boundaries, security principles and the migration sequence.
 
-**Strongly-typed Java API:**
+## Dependency selection
+
+Import the BOM to align Batuta module versions. The BOM does not install every capability; applications choose the modules they need.
+
+**Maven:**
+
+```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>tech.kayys.batuta</groupId>
+      <artifactId>batuta-bom</artifactId>
+      <version>0.1.1</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
+<dependencies>
+  <!-- Browser automation -->
+  <dependency>
+    <groupId>tech.kayys.batuta</groupId>
+    <artifactId>batuta-chromium</artifactId>
+  </dependency>
+</dependencies>
+```
+
+Desktop artifacts will be added to the BOM as they are implemented and released. A browser-only application will not need desktop platform dependencies.
+
+## Embedded Java API
+
+The existing embedded API remains available. It allows applications to invoke browser operations directly without routing calls through an MCP transport.
+
 ```java
 RuntimeEngine runtime = new ChromiumBrowserEngineFactory().launch(options);
 ContextEngine context = runtime.newContext(options);
 McpBrowserSession session = new McpBrowserSession(context.newPage());
 
-// Compile-time safe, native Java method calls
 session.navigate("https://example.com", Duration.ofSeconds(30));
 session.click("a.more-info", Duration.ofSeconds(5));
 String text = session.textContent("h1", Duration.ofSeconds(5));
 ```
 
-**Dynamic Map API (Ideal for AI agent tool routing):**
-```java
-EmbeddedMcpClient client = new EmbeddedMcpClient(session);
+## MCP server
 
-// 1:1 mapping with MCP JSON-RPC schemas, but avoiding JSON serialization
-client.executeTool("browser.goto", Map.of("url", "https://example.com"));
-client.executeTool("browser.click", Map.of("selector", "a.more-info"));
-```
+Batuta can also expose browser tools to external agents over MCP.
 
-### 2. Standalone MCP Server
-You can launch Batuta as an external MCP server so any agent (Claude Desktop, Cursor, Gemini) can use it to browse the web.
+Build from the repository root:
 
-**Build the Fat JAR:**
 ```bash
-cd Modules/Batuta
 mvn clean package -pl batuta-mcp -am
 ```
 
-**Configure Claude Desktop (`claude_desktop_config.json`):**
-```json
-{
-  "mcpServers": {
-    "batuta": {
-      "command": "java",
-      "args": ["-jar", "/absolute/path/to/wayang-platform/Modules/Batuta/batuta-mcp/target/batuta-mcp-server.jar"]
-    }
-  }
-}
-```
+The shaded server artifact is produced by the `batuta-mcp` module. See that module's documentation for transport configuration and runtime options.
 
-**Run via HTTP/REST (For remote agents or debugging):**
-```bash
-java -jar batuta-mcp/target/batuta-mcp-server.jar --transport http --port 8765 --headed
-```
-Tools will be exposed at `POST http://localhost:8765/mcp`.
+## Automation principles
 
-## Anti-Bot Stealth Features
-Batuta was built from the ground up to prevent bot-detection algorithms from blocking your agent's work.
-1. **No `navigator.webdriver`**: Injects emulation scripts on new document creation to mask bot signatures.
-2. **Human Delays**: Native support for micro-delays (e.g. 50ms pauses during typing and clicking) to mimic human peripherals.
-3. **Scroll into View**: Elements are seamlessly brought into the viewport using `DOM.scrollIntoViewIfNeeded` before interactions occur.
-4. **Polling Readiness**: Interactions automatically wait for the DOM to render and for the target element to become interactable.
+- Prefer semantic browser locators and native desktop accessibility APIs over coordinate-based interaction.
+- Use screenshots and visual interaction as explicit capabilities and fallbacks.
+- Discover provider capabilities instead of assuming universal feature support.
+- Keep browser and desktop providers optional and independently installable.
+- Apply permission scopes, isolation, timeouts, cancellation and auditable outcomes.
+- Design for authorized automation, testing and user-directed workflows.
 
 ## Build
 
+The repository is a Maven multi-module project:
+
 ```bash
-cd batuta-parent
-mvn clean install
+mvn clean verify
 ```
+
+The current compiler baseline is Java 21. Platform-specific desktop providers will document their supported operating systems and runtime prerequisites independently.
