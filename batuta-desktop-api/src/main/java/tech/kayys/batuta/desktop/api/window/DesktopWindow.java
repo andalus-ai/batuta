@@ -1,7 +1,9 @@
 package tech.kayys.batuta.desktop.api.window;
 
 import tech.kayys.batuta.desktop.api.control.ControlDescriptor;
+import tech.kayys.batuta.desktop.api.control.DesktopControl;
 import tech.kayys.batuta.desktop.api.evidence.DesktopEvidence;
+import tech.kayys.batuta.desktop.api.id.ControlId;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,6 +11,7 @@ import java.util.Optional;
 public interface DesktopWindow {
     WindowDescriptor descriptor();
     List<ControlDescriptor> controls();
+    Optional<DesktopControl> control(ControlId id);
     Optional<DesktopEvidence> screenshot();
     void activate();
 }
