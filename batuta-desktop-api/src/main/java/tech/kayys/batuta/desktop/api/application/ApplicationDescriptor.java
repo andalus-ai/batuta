@@ -1,19 +1,15 @@
 package tech.kayys.batuta.desktop.api.application;
 
+import tech.kayys.batuta.desktop.api.id.ApplicationId;
 import java.util.Objects;
 import java.util.Optional;
 
 /** Stable, provider-neutral description of an installed or running application. */
-public record ApplicationDescriptor(String id, String name, Optional<String> executable) {
+public record ApplicationDescriptor(ApplicationId id, String name, Optional<String> executable) {
     public ApplicationDescriptor {
-        id = requireText(id, "id");
-        name = requireText(name, "name");
+        id = Objects.requireNonNull(id, "id must not be null");
+        Objects.requireNonNull(name, "name must not be null");
+        if (name.isBlank()) throw new IllegalArgumentException("name must not be blank");
         executable = executable == null ? Optional.empty() : executable;
-    }
-
-    private static String requireText(String value, String field) {
-        Objects.requireNonNull(value, field + " must not be null");
-        if (value.isBlank()) throw new IllegalArgumentException(field + " must not be blank");
-        return value;
     }
 }
