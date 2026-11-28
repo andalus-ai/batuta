@@ -105,3 +105,20 @@ mvn clean verify
 ```
 
 The current compiler baseline is Java 21. Platform-specific desktop providers will document their supported operating systems and runtime prerequisites independently.
+
+
+## Desktop runtime
+
+The provider-neutral `batuta-desktop-runtime` module coordinates desktop providers and owns sessions opened through the runtime. Providers can be registered explicitly or discovered with Java `ServiceLoader`.
+
+```java
+var runtime = new DesktopRuntime(DesktopProviderRegistry.load());
+try (runtime) {
+    try (var session = runtime.openSession("provider-id", DesktopSessionOptions.defaults())) {
+        var capabilities = session.capabilities();
+        // Inspect capabilities before invoking optional desktop operations.
+    }
+}
+```
+
+Provider IDs are explicit; the runtime does not guess which provider should be selected. The runtime closes all sessions it owns when it is closed. Platform-specific interaction remains in provider modules.

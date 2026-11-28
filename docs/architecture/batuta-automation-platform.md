@@ -29,7 +29,7 @@ The current Maven modules remain intact in the first migration stage:
 New desktop modules are introduced independently:
 
 - `batuta-desktop-api`: initial platform-neutral desktop provider, session, application, window, control, input, observation and evidence contracts. It has no native OS dependencies.
-- `batuta-desktop-runtime`: desktop session lifecycle, provider discovery and execution coordination.
+- `batuta-desktop-runtime`: provider registry, explicit provider selection, session lifecycle ownership and capability consistency checks. It has no OS-specific dependencies.
 - `batuta-desktop-macos`: macOS provider.
 - `batuta-desktop-windows`: Windows UI Automation provider.
 - `batuta-desktop-linux`: Linux accessibility/input provider.
@@ -77,11 +77,12 @@ The BOM aligns versions; it does not install capabilities. Applications add only
 1. Publish and document the Maven BOM without changing existing module APIs.
 2. Correct repository documentation and establish architecture/compatibility tests.
 3. Complete API contract tests and consumer examples for `batuta-desktop-api`.
-4. Implement the macOS provider first, with platform-independent tests and provider fakes.
-5. Add Windows and Linux providers independently.
-6. Generalize MCP tool registration across capabilities while retaining existing browser tool names.
-7. Add the Andalus integration adapter; keep orchestration out of Batuta.
-8. Consider module/package renames only in a planned compatibility release.
+4. Implement provider-neutral `batuta-desktop-runtime` and its lifecycle/registry contract tests.
+5. Implement the macOS provider first, with platform-independent tests and provider fakes.
+6. Add Windows and Linux providers independently.
+7. Generalize MCP tool registration across capabilities while retaining existing browser tool names.
+8. Add the Andalus integration adapter; keep orchestration out of Batuta.
+9. Consider module/package renames only in a planned compatibility release.
 
 ## Non-goals
 

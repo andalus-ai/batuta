@@ -30,7 +30,7 @@ Batuta is a Java automation execution platform for browser and desktop environme
 - `batuta-tools`: browser-specific actions and tool descriptors.
 - `batuta-mcp`: MCP transport/server and MCP-facing adapters.
 - `batuta-desktop-api`: platform-neutral desktop contracts and provider SPI.
-- `batuta-desktop-runtime`: desktop session lifecycle and provider coordination.
+- `batuta-desktop-runtime`: desktop provider registry, session lifecycle and runtime ownership. Keep it platform-neutral and do not place native interaction code here.
 - `batuta-desktop-macos`, `batuta-desktop-windows`, `batuta-desktop-linux`: OS-specific providers.
 - `batuta-bom`: consumer-facing Maven dependency alignment.
 - `batuta-andalus` (if introduced): integration adapter only; no orchestration logic in Batuta core.
@@ -89,3 +89,13 @@ Before adding a module or abstraction:
 5. Check public API compatibility and optional dependency behavior.
 
 Avoid speculative framework layers, duplicate abstractions, giant facade classes, platform conditionals in common modules and unrelated refactors.
+
+
+## Desktop runtime implementation rules
+
+- Register providers explicitly or through Java `ServiceLoader`; reject duplicate provider IDs deterministically.
+- Keep provider selection explicit. Do not silently choose a platform provider when multiple providers are present.
+- The runtime owns sessions it opens and closes outstanding sessions when the runtime closes.
+- Session wrappers must make close idempotent and reject operations after closure.
+- A session must not advertise features that its provider did not declare.
+- Keep provider discovery separate from provider construction where construction requires platform permissions or native resources.

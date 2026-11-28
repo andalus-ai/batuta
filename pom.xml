@@ -55,6 +55,7 @@
     <module>batuta-tools</module>
     <module>batuta-mcp</module>
     <module>batuta-desktop-api</module>
+    <module>batuta-desktop-runtime</module>
   </modules>
 
   <dependencyManagement>
@@ -111,6 +112,11 @@
       <dependency>
         <groupId>tech.kayys.batuta</groupId>
         <artifactId>batuta-desktop-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-desktop-runtime</artifactId>
         <version>${project.version}</version>
       </dependency>
     </dependencies>
