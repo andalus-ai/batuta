@@ -19,12 +19,13 @@ public interface DesktopSession extends AutoCloseable {
     List<DesktopWindow> windows();
     DesktopObservation observe();
 
-    /** Present only when the provider advertises {@code POINTER_INPUT}. */
+    /** Present only when the provider advertises {@code APPLICATION_LAUNCH}. */
     Optional<DesktopApplicationLauncher> applicationLauncher();
 
     /** Present only when clipboard access is permitted and supported. */
     Optional<DesktopClipboard> clipboard();
 
+    /** Present only when the provider advertises {@code POINTER_INPUT}. */
     Optional<PointerInput> pointerInput();
 
     /** Present only when the provider advertises {@code KEYBOARD_INPUT}. */
