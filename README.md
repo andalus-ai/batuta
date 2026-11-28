@@ -7,7 +7,7 @@ Batuta is a modular Java automation platform for **browser and desktop automatio
 
 Batuta is an automation execution platform, not an autonomous agent orchestrator. It can be embedded in ordinary Java applications or used by agent frameworks such as Andalus.
 
-> **Current implementation status:** browser automation is implemented through the existing Chromium/CDP modules. Desktop automation is the next capability being introduced; its APIs and providers are not yet available.
+> **Current implementation status:** browser automation is implemented through the existing Chromium/CDP modules. The initial platform-neutral desktop API contracts are now present; native platform providers and the desktop runtime remain planned.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ Batuta is organized around independently selectable automation capabilities:
 | `batuta-chromium` | Chromium provider using the Chrome DevTools Protocol (CDP) | Implemented |
 | `batuta-tools` | Typed browser actions and tool descriptors | Implemented |
 | `batuta-mcp` | MCP server and embedded browser tool client | Implemented |
-| `batuta-desktop-api` | Desktop applications, windows, controls and input contracts | Planned |
+| `batuta-desktop-api` | Platform-neutral desktop sessions, applications, windows, accessibility controls, input and provider SPI | Initial API contracts |
 | `batuta-desktop-runtime` | Desktop session and provider lifecycle | Planned |
 | `batuta-desktop-macos` | macOS accessibility and interaction provider | Planned |
 | `batuta-desktop-windows` | Windows UI Automation provider | Planned |
@@ -59,7 +59,7 @@ Import the BOM to align Batuta module versions. The BOM does not install every c
 </dependencies>
 ```
 
-Desktop artifacts will be added to the BOM as they are implemented and released. A browser-only application will not need desktop platform dependencies.
+The desktop API is aligned through the BOM. Native desktop provider artifacts will be added as they are implemented and released. A browser-only application will not need desktop platform dependencies.
 
 ## Embedded Java API
 
