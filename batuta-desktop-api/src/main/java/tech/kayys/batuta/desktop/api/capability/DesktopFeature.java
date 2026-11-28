@@ -13,7 +13,5 @@ public enum DesktopFeature {
     KEYBOARD_INPUT,
     SCREENSHOT,
     CLIPBOARD_READ,
-    CLIPBOARD_WRITE,
-    WINDOW_RESIZE,
-    WINDOW_MOVE
+    CLIPBOARD_WRITE
 }
