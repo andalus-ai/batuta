@@ -51,7 +51,7 @@ public final class DesktopRuntime implements AutoCloseable {
             throw new IllegalStateException("desktop runtime is closed");
         }
         sessions.add(managed);
-        if (closed.get() && sessions.remove(managed)) {
+        if (closed.get()) {
             managed.close();
             throw new IllegalStateException("desktop runtime is closed");
         }
