@@ -1,0 +1,91 @@
+# Batuta — Agent and Contributor Instructions
+
+## Product boundary
+
+Batuta is a Java automation execution platform for browser and desktop environments. It provides typed APIs, execution runtimes, provider implementations, evidence and optional integrations. It is not an autonomous agent planner or orchestration framework.
+
+- Browser and desktop automation are first-class, independently selectable capabilities.
+- Andalus owns agent planning, model routing, memory, workflow orchestration and agent-level policy decisions.
+- Batuta owns execution of authorized automation operations.
+- AQLI owns inference and model serving; Aljabr owns model implementations and ML primitives.
+
+## Architecture principles
+
+1. **Separation of concerns:** keep public contracts, runtime coordination, provider implementations, tools, transports and integrations in separate modules.
+2. **Capability-based design:** providers advertise supported operations and constraints. Never assume all providers support every operation.
+3. **SDK-first:** public Java APIs are first-class. MCP, HTTP and other transports are adapters, not prerequisites for embedded use.
+4. **Single source of truth:** keep module and dependency versions in the Maven parent/BOM model; avoid duplicated registries, schemas or configuration.
+5. **Domain integrity:** browser pages/tabs/DOM and desktop applications/windows/controls are different domain concepts. Do not force them into one universal action or session model.
+6. **Reusable components:** extract shared code only when semantics and lifecycle guarantees are genuinely equivalent.
+7. **SOLID proportionally:** use interfaces and abstractions where they create replaceability or clarify ownership; avoid abstraction for its own sake.
+8. **No god classes or god files:** split by cohesive responsibility. Keep registries, managers, facades and providers small and composable.
+9. **Provider isolation:** native OS, browser-engine and transport dependencies must not leak into API modules.
+10. **Compatibility:** preserve existing public browser APIs unless a deliberate compatibility plan and migration path are documented.
+
+## Module placement
+
+- `batuta-api`: existing browser contracts. Keep browser-specific types here.
+- `batuta-runtime`: browser lifecycle and provider-neutral browser runtime.
+- `batuta-chromium`: Chromium/CDP implementation.
+- `batuta-tools`: browser-specific actions and tool descriptors.
+- `batuta-mcp`: MCP transport/server and MCP-facing adapters.
+- `batuta-desktop-api`: platform-neutral desktop contracts and provider SPI.
+- `batuta-desktop-runtime`: desktop session lifecycle and provider coordination.
+- `batuta-desktop-macos`, `batuta-desktop-windows`, `batuta-desktop-linux`: OS-specific providers.
+- `batuta-bom`: consumer-facing Maven dependency alignment.
+- `batuta-andalus` (if introduced): integration adapter only; no orchestration logic in Batuta core.
+
+Do not add desktop types to `batuta-api` or browser-specific types to `batuta-desktop-api`.
+
+## API and implementation rules
+
+- API modules contain contracts, immutable value types, identifiers, enums and documented exceptions; no native provider implementation.
+- Keep API modules free of provider-specific and unnecessary third-party dependencies.
+- Prefer immutable records for value objects and small interfaces for lifecycle/behavior.
+- Validate nullability, blank identifiers, ranges and invalid state at public boundaries.
+- Use typed identifiers rather than passing arbitrary strings across API boundaries.
+- Use explicit options objects for operations with multiple optional settings.
+- Model cancellation, deadlines and failures consistently; do not swallow provider errors.
+- Do not block common runtime threads with unbounded native or network operations.
+- Resource ownership and close semantics must be explicit and testable.
+- Keep screenshots, clipboard contents, page contents and credentials out of logs by default.
+
+## Desktop interaction strategy
+
+1. Prefer native accessibility trees and semantic control actions.
+2. Use keyboard and pointer input through explicit provider capabilities.
+3. Use screenshots and coordinate-based visual interaction as supported fallbacks.
+4. Verify action postconditions where the provider can do so.
+5. Treat platform differences as provider capabilities, not scattered OS checks in shared code.
+6. Never imply that a provider supports an operation unless its capability descriptor says so.
+
+## Security requirements
+
+- Use permission-scoped sessions and configurable application/domain allowlists.
+- Isolate browser profiles and desktop execution sessions.
+- Keep credentials and secrets out of observations, tool arguments and logs.
+- Require policy/approval gates for consequential actions (for example sending, purchasing, deleting or submitting).
+- Support deadlines, cancellation and resource limits.
+- Make action outcomes auditable; evidence capture must be policy-controlled because it can contain sensitive data.
+- Build for authorized automation, testing and user-directed workflows; anti-detection/evasion is not a product objective.
+
+## Testing and quality
+
+- Add unit tests for value-object invariants, capability discovery, lifecycle transitions and error mapping.
+- Add provider contract tests that can run against fakes without requiring a particular OS.
+- Keep native integration tests isolated and explicitly tagged by platform.
+- Test browser-only and desktop-only dependency selections independently.
+- Verify Maven reactor builds and BOM consumer resolution in CI.
+- Do not claim tests passed unless they were actually executed and the result was observed.
+- Update module READMEs and architecture docs when public APIs, dependencies or capabilities change.
+
+## Change workflow
+
+Before adding a module or abstraction:
+1. Inspect existing contracts and reuse them only when their semantics match.
+2. Identify the owning module and dependency direction.
+3. Keep the change narrow and cohesive.
+4. Add tests and update documentation with the implementation.
+5. Check public API compatibility and optional dependency behavior.
+
+Avoid speculative framework layers, duplicate abstractions, giant facade classes, platform conditionals in common modules and unrelated refactors.
