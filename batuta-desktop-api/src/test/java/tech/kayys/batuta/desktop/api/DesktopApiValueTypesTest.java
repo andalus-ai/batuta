@@ -12,6 +12,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DesktopApiValueTypesTest {
 
@@ -24,8 +25,8 @@ class DesktopApiValueTypesTest {
         assertThat(capabilities.supports(DesktopFeature.ACCESSIBILITY_TREE)).isTrue();
         assertThat(capabilities.supports(DesktopFeature.SCREENSHOT)).isTrue();
         assertThat(capabilities.supports(DesktopFeature.POINTER_INPUT)).isFalse();
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> capabilities.features().clear());
+        assertThatThrownBy(() -> capabilities.features().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
