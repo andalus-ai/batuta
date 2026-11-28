@@ -27,6 +27,10 @@ public final class FakeDesktopSession implements DesktopSession {
         this(DesktopSessionId.newId(), capabilities, () -> { });
     }
 
+    public FakeDesktopSession(DesktopCapabilities capabilities, Runnable closeAction) {
+        this(DesktopSessionId.newId(), capabilities, closeAction);
+    }
+
     public FakeDesktopSession(DesktopSessionId id, DesktopCapabilities capabilities, Runnable closeAction) {
         this.id = Objects.requireNonNull(id, "id");
         this.capabilities = Objects.requireNonNull(capabilities, "capabilities");
@@ -39,7 +43,7 @@ public final class FakeDesktopSession implements DesktopSession {
     @Override public List<DesktopWindow> windows() { ensureOpen(); return List.of(); }
     @Override public DesktopObservation observe() {
         ensureOpen();
-        return new DesktopObservation(Instant.now(), List.of(), Optional.empty());
+        return new DesktopObservation(Instant.EPOCH, List.of(), Optional.empty());
     }
     @Override public Optional<DesktopApplicationLauncher> applicationLauncher() { ensureOpen(); return Optional.empty(); }
     @Override public Optional<DesktopClipboard> clipboard() { ensureOpen(); return Optional.empty(); }
