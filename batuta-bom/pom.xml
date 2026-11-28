@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>tech.kayys.batuta</groupId>
+    <artifactId>batuta-parent</artifactId>
+    <version>0.1.1</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>batuta-bom</artifactId>
+  <packaging>pom</packaging>
+
+  <name>Batuta :: Bill of Materials</name>
+  <description>
+    Dependency alignment for Batuta automation capabilities. The BOM inherits
+    the dependency management defined by batuta-parent so the parent remains
+    the single source of truth for module and third-party dependency versions.
+    Import this BOM to select Batuta modules independently without inheriting
+    the Batuta build lifecycle.
+  </description>
+</project>
