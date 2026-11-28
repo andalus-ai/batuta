@@ -1,6 +1,8 @@
 package tech.kayys.batuta.desktop.api.session;
 
 import tech.kayys.batuta.desktop.api.application.DesktopApplication;
+import tech.kayys.batuta.desktop.api.application.DesktopApplicationLauncher;
+import tech.kayys.batuta.desktop.api.clipboard.DesktopClipboard;
 import tech.kayys.batuta.desktop.api.capability.DesktopCapabilities;
 import tech.kayys.batuta.desktop.api.input.KeyboardInput;
 import tech.kayys.batuta.desktop.api.input.PointerInput;
@@ -18,6 +20,11 @@ public interface DesktopSession extends AutoCloseable {
     DesktopObservation observe();
 
     /** Present only when the provider advertises {@code POINTER_INPUT}. */
+    Optional<DesktopApplicationLauncher> applicationLauncher();
+
+    /** Present only when clipboard access is permitted and supported. */
+    Optional<DesktopClipboard> clipboard();
+
     Optional<PointerInput> pointerInput();
 
     /** Present only when the provider advertises {@code KEYBOARD_INPUT}. */
