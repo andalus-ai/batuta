@@ -31,6 +31,7 @@ Batuta is a Java automation execution platform for browser and desktop environme
 - `batuta-mcp`: MCP transport/server and MCP-facing adapters.
 - `batuta-desktop-api`: platform-neutral desktop contracts and provider SPI.
 - `batuta-desktop-runtime`: desktop provider registry, session lifecycle and runtime ownership. Keep it platform-neutral and do not place native interaction code here.
+- `batuta-desktop-testkit`: reusable provider contract tests and test fixtures. JUnit is a testkit dependency, never an API/runtime dependency.
 - `batuta-desktop-macos`, `batuta-desktop-windows`, `batuta-desktop-linux`: OS-specific providers.
 - `batuta-bom`: consumer-facing Maven dependency alignment.
 - `batuta-andalus` (if introduced): integration adapter only; no orchestration logic in Batuta core.
@@ -99,3 +100,12 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Session wrappers must make close idempotent and reject operations after closure.
 - A session must not advertise features that its provider did not declare.
 - Keep provider discovery separate from provider construction where construction requires platform permissions or native resources.
+
+
+## Desktop provider testkit rules
+
+- Provider contract suites must run against fake providers on generic CI workers; native tests belong in separately tagged platform-specific test suites.
+- Contract tests validate public guarantees only: stable metadata, session lifecycle, capability containment, observation shape and consistency of optional operations.
+- Do not assert undocumented provider internals or require identical UI behavior across operating systems.
+- Test fixtures must be deterministic, minimal and explicitly scoped; do not turn the testkit into a fake operating system.
+- The testkit is a test dependency. Never make production API or runtime modules depend on it.
