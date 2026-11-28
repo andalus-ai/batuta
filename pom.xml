@@ -16,11 +16,10 @@
   <version>0.1.1</version>
   <packaging>pom</packaging>
 
-  <name>Wayang Browser Agent :: Parent</name>
+  <name>Batuta :: Parent</name>
   <description>
-    Browser Agent subsystem for the Wayang Agentic Platform: an execution
-    runtime that lets AI agents observe and control web browsers via
-    Playwright, exposed as ordinary Wayang tools/executors.
+    Modular Java automation platform providing browser and desktop automation
+    capabilities through independently selectable APIs, runtimes and providers.
   </description>
 
   <distributionManagement>
@@ -38,9 +37,8 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <!-- Spec target is Java 25; pinned to 21 here so this module compiles
-         and is unit-tested in environments that do not yet have a JDK 25
-         toolchain. Bump both properties together when JDK 25 is available. -->
+    <!-- Keep Java 21 as the currently declared compatibility baseline until
+         the toolchain and CI matrix are deliberately upgraded together. -->
     <maven.compiler.release>21</maven.compiler.release>
     <java.version>21</java.version>
 
@@ -53,14 +51,8 @@
     <maven-surefire-plugin.version>3.2.5</maven-surefire-plugin.version>
   </properties>
 
-  <!--
-    Dependency-ordered module list. Each module must compile and test
-    independently before the next is started:
-    api -> runtime -> playwright -> tools -> executor -> planner -> plugin
-    (memory, observation, artifact, recorder are peers of runtime/tools
-    and are added when their turn in the sequence comes up).
-  -->
   <modules>
+    <module>batuta-bom</module>
     <module>batuta-api</module>
     <module>batuta-runtime</module>
     <module>batuta-chromium</module>
@@ -94,8 +86,13 @@
         <artifactId>jackson-databind</artifactId>
         <version>${jackson.version}</version>
       </dependency>
-
-      <!-- Internal modules -->
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-bom</artifactId>
+        <version>${project.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>tech.kayys.batuta</groupId>
         <artifactId>batuta-api</artifactId>
