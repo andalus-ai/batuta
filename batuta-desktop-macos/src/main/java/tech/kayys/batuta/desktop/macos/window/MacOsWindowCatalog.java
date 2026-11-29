@@ -25,7 +25,7 @@ public final class MacOsWindowCatalog {
         this(
                 () -> System.getProperty("os.name", "").toLowerCase().contains("mac"),
                 new MacOsAccessibilityTrustProbe()::check,
-                new MacOsAccessibilityWindowSource());
+                processIdentifier -> new MacOsAccessibilityWindowSource().listWindows(processIdentifier));
     }
 
     MacOsWindowCatalog(
