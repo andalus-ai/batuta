@@ -16,15 +16,90 @@ service discovery or provider registration. The Accessibility trust probe return
 `GRANTED`, `DENIED`, `UNAVAILABLE` or `UNKNOWN`; a missing native framework is
 not misreported as a user denial. Raw native or AppleScript output is not exposed.
 
+## Running application discovery
+
+`MacOsRunningApplicationCatalog` lists running application instances through
+AppKit's `NSWorkspace` API and maps them to the provider-neutral
+`ApplicationDescriptor`. Instance identifiers combine the bundle identifier
+(or a process fallback) with the process identifier, so multiple instances are
+not collapsed into one entry.
+
+This metadata query does not inspect windows or accessibility elements and does
+not require Accessibility trust or Apple Events Automation consent. Window and
+control discovery will be a separate operation and must check Accessibility trust
+before querying the Accessibility API. A non-macOS invocation fails explicitly
+rather than returning an empty list.
+
 JNA is a dependency of this macOS provider only. It does not leak into the platform-
 neutral desktop API/runtime or browser-only applications.
+
+## Window discovery
+
+`MacOsWindowCatalog` uses the macOS Accessibility API to enumerate an
+application's top-level windows. It checks the current process's Accessibility
+trust state before making native AX calls and raises
+`MacOsAccessibilityAccessException` with the observed permission status when
+access is not granted. It never requests consent or attempts to automate the
+privacy dialog.
+
+Window descriptors expose title, focused/minimized state and a provider-scoped
+snapshot identifier. Bounds remain absent until AX position/size conversion is
+implemented and validated. Window identifiers are explicitly snapshot-scoped;
+callers must not persist them as durable identities across application changes
+or sessions.
+
+## Accessibility control catalog foundation
+
+`MacOsControlCatalog` defines the provider-facing boundary for mapping a bounded
+accessibility-tree snapshot into the existing platform-neutral
+`ControlDescriptor`. It preserves semantic roles, labels, values and basic
+interaction state without exposing native handles. The catalog checks
+Accessibility trust before querying its source.
+
+Each read requires explicit `MacOsAccessibilityTreeLimits`; defaults are 32
+levels and 2,000 nodes, with hard upper bounds. Duplicate/blank native identifiers
+and sources that exceed the node budget are rejected. Parent references are only
+linked when the parent has already appeared in the depth-first result.
+
+The default source now walks `AXChildren` in provider order using an explicit
+depth-first traversal. It maps common AppKit accessibility roles and reads
+available title/description/help, value, enabled, hidden and focused attributes.
+Missing optional attributes remain absent/defaulted; API-disabled errors remain
+explicit. Native references are retained while queued and released when the read
+finishes, including exceptional exits.
+
+The walker tracks visited native element addresses to avoid cycles and enforces
+both depth and node budgets during enumeration (not only after building the
+result). The catalog returns provider-neutral descriptors; geometry remains absent until
+AX position/size conversion is validated. Native AX behavior still requires
+validation on a macOS host, including applications with unusual accessibility
+hierarchies.
+
+## Semantic control actions
+
+`MacOsControlCatalog.control(pid, windowIndex, descriptor)` creates a handle that
+implements the existing provider-neutral `DesktopControl` contract: `focus`,
+`invoke` (`AXPress`) and textual `setValue` (`AXValue`). The handle accepts only
+control identifiers produced for the same process/window snapshot. It checks
+Accessibility trust again before each action and refuses disabled controls.
+
+The action adapter resolves the snapshot's child-index path afresh for every
+operation, so native AX handles are never retained by the public control object.
+A stale window or child path fails explicitly and callers must rediscover the
+window and controls. Unsupported AX operations surface as provider errors; there
+is no implicit keyboard or pointer fallback. Providers must advertise the
+corresponding semantic-control and control-value features before exposing these
+operations through a desktop session. The native adapter is covered by an
+injected-source contract test, but still needs live macOS validation.
 
 ## Planned implementation sequence
 
 1. Permission and environment diagnostics, keeping Automation and Accessibility trust distinct.
-2. Application and window discovery through Accessibility APIs.
-3. Accessibility tree traversal and semantic control operations.
-4. Keyboard and pointer input.
-5. Screenshot evidence as a policy-controlled fallback.
+2. Running application metadata discovery through `NSWorkspace`.
+3. Window discovery through the Accessibility API, with explicit trust-state handling.
+4. Bounded semantic accessibility-tree traversal and control catalog mapping.
+5. Semantic focus, invoke and text-value actions through `DesktopControl`.
+6. Keyboard and pointer input as separately advertised fallback capabilities.
+7. Screenshot evidence as a policy-controlled fallback.
 
 Native integration tests must run on macOS and remain separate from generic CI.
