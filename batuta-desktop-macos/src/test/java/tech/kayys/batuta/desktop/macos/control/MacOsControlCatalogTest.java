@@ -42,6 +42,13 @@ class MacOsControlCatalogTest {
     }
 
     @Test
+    void defaultCatalogDefersNativeFrameworkLoadingOnNonMacOs() {
+        assertThatThrownBy(() -> new MacOsControlCatalog().listControls(
+                1, 0, MacOsAccessibilityTreeLimits.DEFAULT))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void rejectsDuplicateNativeIdentifiers() {
         var catalog = catalog((pid, window, limits) -> List.of(
                 snapshot("same", Optional.empty(), ControlRole.GROUP, "A"),
