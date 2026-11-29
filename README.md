@@ -7,7 +7,7 @@ Batuta is a modular Java automation platform for **browser and desktop automatio
 
 Batuta is an automation execution platform, not an autonomous agent orchestrator. It can be embedded in ordinary Java applications or used by agent frameworks such as Andalus.
 
-> **Current implementation status:** browser automation is implemented through the existing Chromium/CDP modules. The initial platform-neutral desktop API contracts are now present; native platform providers and the desktop runtime remain planned.
+> **Current implementation status:** browser automation is implemented through the existing Chromium/CDP modules. Desktop API contracts and provider-neutral runtime are implemented. The macOS module has separate Apple Events Automation and native Accessibility trust diagnostics; native application/window discovery and interaction remain in progress.
 
 ## Architecture
 
@@ -21,9 +21,10 @@ Batuta is organized around independently selectable automation capabilities:
 | `batuta-chromium` | Chromium provider using the Chrome DevTools Protocol (CDP) | Implemented |
 | `batuta-tools` | Typed browser actions and tool descriptors | Implemented |
 | `batuta-mcp` | MCP server and embedded browser tool client | Implemented |
-| `batuta-desktop-api` | Platform-neutral desktop sessions, applications, windows, accessibility controls, input and provider SPI | Initial API contracts |
-| `batuta-desktop-runtime` | Desktop session and provider lifecycle | Planned |
-| `batuta-desktop-macos` | macOS accessibility and interaction provider | Planned |
+| `batuta-desktop-api` | Platform-neutral desktop sessions, applications, windows, accessibility controls, input and provider SPI | Implemented |
+| `batuta-desktop-runtime` | Desktop provider registry and session lifecycle | Implemented |
+| `batuta-desktop-testkit` | Reusable desktop provider contract tests and fixtures | In progress |
+| `batuta-desktop-macos` | macOS permission diagnostics and native provider | Automation and Accessibility trust diagnostics implemented; native UI provider in progress |
 | `batuta-desktop-windows` | Windows UI Automation provider | Planned |
 | `batuta-desktop-linux` | Linux accessibility and interaction provider | Planned |
 
@@ -51,7 +52,6 @@ Import the BOM to align Batuta module versions. The BOM does not install every c
 </dependencyManagement>
 
 <dependencies>
-  <!-- Browser automation -->
   <dependency>
     <groupId>tech.kayys.batuta</groupId>
     <artifactId>batuta-chromium</artifactId>
@@ -59,7 +59,7 @@ Import the BOM to align Batuta module versions. The BOM does not install every c
 </dependencies>
 ```
 
-The desktop API is aligned through the BOM. Native desktop provider artifacts will be added as they are implemented and released. A browser-only application will not need desktop platform dependencies.
+The desktop API is aligned through the BOM. macOS-specific code is isolated in `batuta-desktop-macos`; browser-only applications do not need that module or native desktop dependencies.
 
 ## Embedded Java API
 
@@ -104,8 +104,7 @@ The repository is a Maven multi-module project:
 mvn clean verify
 ```
 
-The current compiler baseline is Java 21. Platform-specific desktop providers will document their supported operating systems and runtime prerequisites independently.
-
+The current compiler baseline is Java 21. Platform-specific desktop providers document their supported operating systems and runtime prerequisites independently.
 
 ## Desktop runtime
 
@@ -123,6 +122,9 @@ try (runtime) {
 
 Provider IDs are explicit; the runtime does not guess which provider should be selected. The runtime closes all sessions it owns when it is closed. Platform-specific interaction remains in provider modules.
 
+## macOS permission diagnostics
+
+The macOS provider checks Apple Events Automation through System Events and Accessibility trust through the native `AXIsProcessTrusted` API. These are separate macOS privacy permissions. The Accessibility query does not display a consent prompt or modify TCC settings. Both checks are explicit operations and are never run during provider discovery or class loading.
 
 ## Desktop provider testing
 

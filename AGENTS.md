@@ -83,14 +83,13 @@ Do not add desktop types to `batuta-api` or browser-specific types to `batuta-de
 ## Change workflow
 
 Before adding a module or abstraction:
-1. Inspect existing contracts and reuse them only when their semantics match.
+1. Inspect existing contracts and reuse them only when semantics match.
 2. Identify the owning module and dependency direction.
 3. Keep the change narrow and cohesive.
 4. Add tests and update documentation with the implementation.
 5. Check public API compatibility and optional dependency behavior.
 
 Avoid speculative framework layers, duplicate abstractions, giant facade classes, platform conditionals in common modules and unrelated refactors.
-
 
 ## Desktop runtime implementation rules
 
@@ -101,6 +100,18 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - A session must not advertise features that its provider did not declare.
 - Keep provider discovery separate from provider construction where construction requires platform permissions or native resources.
 
+## macOS provider rules
+
+- Keep Apple Events Automation permission distinct from Accessibility trust; neither probe may infer the other permission.
+- Run permission checks only when explicitly requested, never during class loading or ServiceLoader discovery.
+- Apple Events probing may prompt through the normal macOS consent flow; the `AXIsProcessTrusted` query must remain non-prompting and must not request or grant consent.
+- Report granted, denied, unavailable and unknown states distinctly; do not infer denial from arbitrary native/process failures.
+- Bound subprocesses with timeouts and terminate them on timeout/interruption. Keep synchronous native trust queries off shared event-loop threads and document their non-prompting behavior.
+- Never expose raw AppleScript/native error output by default; translate it into stable, non-sensitive diagnostics.
+- Do not modify TCC databases, automate permission dialogs, or bypass macOS consent.
+- Keep JNA and any native dependencies confined to the macOS provider module.
+- Keep native macOS integration tests separate from generic CI and run them only on macOS.
+- Advertise only capabilities that are actually implemented and permission-available for the active session.
 
 ## Desktop provider testkit rules
 
