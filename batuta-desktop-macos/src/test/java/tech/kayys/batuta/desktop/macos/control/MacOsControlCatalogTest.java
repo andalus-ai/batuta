@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.batuta.desktop.api.control.ControlRole;
 import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionReport;
 import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionStatus;
+import tech.kayys.batuta.desktop.macos.window.MacOsAccessibilityAccessException;
 
 class MacOsControlCatalogTest {
     @Test
