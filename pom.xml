@@ -35,22 +35,74 @@
     <module>batuta-desktop-api</module>
     <module>batuta-desktop-runtime</module>
     <module>batuta-desktop-macos</module>
+    <module>batuta-desktop-testkit</module>
   </modules>
   <dependencyManagement>
     <dependencies>
-      <dependency><groupId>org.junit</groupId><artifactId>junit-bom</artifactId><version>${junit.version}</version><type>pom</type><scope>import</scope></dependency>
-      <dependency><groupId>org.mockito</groupId><artifactId>mockito-core</artifactId><version>${mockito.version}</version><scope>test</scope></dependency>
-      <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><version>${assertj.version}</version><scope>test</scope></dependency>
-      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>${jackson.version}</version></dependency>
-      <dependency><groupId>net.java.dev.jna</groupId><artifactId>jna</artifactId><version>${jna.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-api</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-runtime</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-chromium</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-tools</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-mcp</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-desktop-api</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-desktop-runtime</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>tech.kayys.batuta</groupId><artifactId>batuta-desktop-macos</artifactId><version>${project.version}</version></dependency>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.mockito</groupId>
+        <artifactId>mockito-core</artifactId>
+        <version>${mockito.version}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.assertj</groupId>
+        <artifactId>assertj-core</artifactId>
+        <version>${assertj.version}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-runtime</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-chromium</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-tools</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-mcp</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-desktop-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-desktop-runtime</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tech.kayys.batuta</groupId>
+        <artifactId>batuta-desktop-testkit</artifactId>
+        <version>${project.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
   <build>

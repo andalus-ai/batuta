@@ -125,3 +125,7 @@ Provider IDs are explicit; the runtime does not guess which provider should be s
 ## macOS permission diagnostics
 
 The macOS provider checks Apple Events Automation through System Events and Accessibility trust through the native `AXIsProcessTrusted` API. These are separate macOS privacy permissions. The Accessibility query does not display a consent prompt or modify TCC settings. Both checks are explicit operations and are never run during provider discovery or class loading.
+
+## Desktop provider testing
+
+Platform providers can reuse `batuta-desktop-testkit` in test scope. Extend `DesktopProviderContractTest` with the provider under test to validate provider metadata, session creation, capability declarations and optional-operation consistency. Use `FakeDesktopSession` for deterministic runtime and provider unit tests. Native integration tests remain platform-tagged and are not required on generic CI workers.
