@@ -48,13 +48,31 @@ implemented and validated. Window identifiers are explicitly snapshot-scoped;
 callers must not persist them as durable identities across application changes
 or sessions.
 
+## Accessibility control catalog foundation
+
+`MacOsControlCatalog` defines the provider-facing boundary for mapping a bounded
+accessibility-tree snapshot into the existing platform-neutral
+`ControlDescriptor`. It preserves semantic roles, labels, values and basic
+interaction state without exposing native handles. The catalog checks
+Accessibility trust before querying its source.
+
+Each read requires explicit `MacOsAccessibilityTreeLimits`; defaults are 32
+levels and 2,000 nodes, with hard upper bounds. Duplicate/blank native identifiers
+and sources that exceed the node budget are rejected. Parent references are only
+linked when the parent has already appeared in the depth-first result.
+
+The native AX tree walker is deliberately not enabled yet. The default source
+fails explicitly rather than returning a misleading empty tree. The injected
+source boundary and deterministic catalog tests are in place; the next slice
+implements bounded native `AXChildren` traversal and role/attribute mapping.
+
 ## Planned implementation sequence
 
 1. Permission and environment diagnostics, keeping Automation and Accessibility trust distinct.
 2. Running application metadata discovery through `NSWorkspace`.
 3. Window discovery through the Accessibility API, with explicit trust-state handling.
-4. Accessibility tree traversal and semantic control operations.
-5. Keyboard and pointer input.
+4. Bounded semantic accessibility-tree traversal and control catalog mapping.
+5. Semantic control actions, then keyboard and pointer fallbacks.
 6. Screenshot evidence as a policy-controlled fallback.
 
 Native integration tests must run on macOS and remain separate from generic CI.
