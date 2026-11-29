@@ -14,7 +14,8 @@ class MacOsAutomationPermissionProbeTest {
                 MacOsAutomationPermissionProbe.classifyFailure(checkedAt, "Not authorized (-1743)");
 
         assertThat(report.status()).isEqualTo(AutomationPermissionStatus.DENIED);
-        assertThat(report.diagnostic()).contains("Privacy & Security > Automation");
+        assertThat(report.diagnostic())
+                .hasValueSatisfying(message -> assertThat(message).contains("Privacy & Security > Automation"));
         assertThat(report.diagnostic().orElseThrow()).doesNotContain("-1743");
     }
 
