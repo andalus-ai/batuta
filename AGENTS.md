@@ -101,6 +101,7 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 
 ## macOS provider rules
 
+- Keep Apple Events Automation permission distinct from Accessibility trust; a System Events Apple Events probe is not evidence that AX access is trusted.
 - Permission checks must be explicit operations; never trigger macOS consent prompts during class loading or ServiceLoader discovery.
 - Report permission states distinctly (granted, denied, unavailable, unknown); do not infer denial from arbitrary process failures.
 - Bound every subprocess/native call with a timeout and ensure interruption/cancellation terminates the child process.
