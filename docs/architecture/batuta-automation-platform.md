@@ -31,7 +31,7 @@ New desktop modules are introduced independently:
 - `batuta-desktop-api`: platform-neutral desktop provider, session, application, window, control, input, observation and evidence contracts. It has no native OS dependencies.
 - `batuta-desktop-runtime`: provider registry, explicit provider selection, session lifecycle ownership and capability consistency checks. It has no OS-specific dependencies.
 - `batuta-desktop-testkit`: reusable provider contract tests and deterministic fixtures; test-only.
-- `batuta-desktop-macos`: macOS-specific provider and diagnostics. The initial slice currently checks Apple Events Automation permission only; native Accessibility trust and UI discovery are not yet implemented.
+- `batuta-desktop-macos`: macOS-specific provider and diagnostics. It currently checks Apple Events Automation and native Accessibility trust separately; native UI discovery and interaction are not yet implemented.
 - `batuta-desktop-windows`: Windows UI Automation provider (planned).
 - `batuta-desktop-linux`: Linux accessibility/input provider (planned).
 - `batuta-desktop-tools`: typed desktop operations and tool descriptors (planned).
@@ -55,7 +55,7 @@ Desktop providers advertise support such as accessibility-tree inspection, seman
 
 Desktop interaction prioritizes native accessibility APIs and semantic controls. Screenshot and coordinate-based interaction are fallbacks, not the primary abstraction. Browser interaction continues to use browser-native concepts such as pages, tabs, DOM and accessibility snapshots.
 
-The macOS module must keep Apple Events Automation permission separate from the distinct Accessibility trust permission. A System Events Apple Events probe cannot be presented as proof that the process is trusted for Accessibility APIs. Permission probes are explicit, bounded operations and must not run during service discovery or class loading.
+The macOS module must keep Apple Events Automation permission separate from the distinct Accessibility trust permission. The Automation probe uses an explicit System Events Apple Events request; the Accessibility probe reads `AXIsProcessTrusted` from ApplicationServices and does not request consent. Neither permission state may be inferred from the other. Permission probes are explicit operations and must not run during service discovery or class loading.
 
 ## Dependency selection
 
@@ -65,6 +65,8 @@ The BOM aligns versions; it does not install capabilities. Applications add only
 - Desktop-only: `batuta-bom` + `batuta-desktop-api` + one platform provider.
 - Combined: browser modules plus the desired desktop modules.
 - MCP is optional and must not be a mandatory dependency of embedded Java applications.
+
+JNA is scoped to `batuta-desktop-macos` for native framework access. It is not a dependency of shared APIs, runtime modules or browser-only selections.
 
 ## Security baseline
 
