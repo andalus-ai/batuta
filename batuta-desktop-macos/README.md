@@ -61,10 +61,18 @@ levels and 2,000 nodes, with hard upper bounds. Duplicate/blank native identifie
 and sources that exceed the node budget are rejected. Parent references are only
 linked when the parent has already appeared in the depth-first result.
 
-The native AX tree walker is deliberately not enabled yet. The default source
-fails explicitly rather than returning a misleading empty tree. The injected
-source boundary and deterministic catalog tests are in place; the next slice
-implements bounded native `AXChildren` traversal and role/attribute mapping.
+The default source now walks `AXChildren` in provider order using an explicit
+depth-first traversal. It maps common AppKit accessibility roles and reads
+available title/description/help, value, enabled, hidden and focused attributes.
+Missing optional attributes remain absent/defaulted; API-disabled errors remain
+explicit. Native references are retained while queued and released when the read
+finishes, including exceptional exits.
+
+The walker tracks visited native element addresses to avoid cycles and enforces
+both depth and node budgets during enumeration (not only after building the
+result). The catalog returns provider-neutral descriptors; geometry and actions
+are not part of this discovery slice. Native AX behavior still requires validation
+on a macOS host, including applications with unusual accessibility hierarchies.
 
 ## Planned implementation sequence
 
