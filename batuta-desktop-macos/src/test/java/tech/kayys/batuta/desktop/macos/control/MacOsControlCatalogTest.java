@@ -147,6 +147,22 @@ class MacOsControlCatalogTest {
                 .hasMessageContaining("disabled");
     }
 
+    @Test
+    void invisibleControlsCannotBeActedOn() {
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> List.of(new MacOsControlSnapshot(
+                        "0", Optional.empty(), ControlRole.BUTTON, "Hidden", Optional.empty(),
+                        true, false, false)),
+                () -> { throw new AssertionError("action source must not be created"); });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, 0, descriptor);
+
+        assertThatThrownBy(control::invoke)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not visible");
+    }
+
     private static MacOsControlCatalog catalog(MacOsAccessibilityTreeSource source) {
         return new MacOsControlCatalog(() -> true, MacOsControlCatalogTest::granted, source);
     }
