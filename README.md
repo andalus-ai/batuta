@@ -122,3 +122,8 @@ try (runtime) {
 ```
 
 Provider IDs are explicit; the runtime does not guess which provider should be selected. The runtime closes all sessions it owns when it is closed. Platform-specific interaction remains in provider modules.
+
+
+## Desktop provider testing
+
+Platform providers can reuse `batuta-desktop-testkit` in test scope. Extend `DesktopProviderContractTest` with the provider under test to validate provider metadata, session creation, capability declarations and optional-operation consistency. Use `FakeDesktopSession` for deterministic runtime and provider unit tests. Native integration tests remain platform-tagged and are not required on generic CI workers.
