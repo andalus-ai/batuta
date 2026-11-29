@@ -28,12 +28,13 @@ The current Maven modules remain intact in the first migration stage:
 
 New desktop modules are introduced independently:
 
-- `batuta-desktop-api`: initial platform-neutral desktop provider, session, application, window, control, input, observation and evidence contracts. It has no native OS dependencies.
+- `batuta-desktop-api`: platform-neutral desktop provider, session, application, window, control, input, observation and evidence contracts. It has no native OS dependencies.
 - `batuta-desktop-runtime`: provider registry, explicit provider selection, session lifecycle ownership and capability consistency checks. It has no OS-specific dependencies.
-- `batuta-desktop-macos`: macOS provider.
-- `batuta-desktop-windows`: Windows UI Automation provider.
-- `batuta-desktop-linux`: Linux accessibility/input provider.
-- `batuta-desktop-tools`: typed desktop operations and tool descriptors.
+- `batuta-desktop-testkit`: reusable provider contract tests and deterministic fixtures; test-only.
+- `batuta-desktop-macos`: macOS-specific provider and diagnostics. The initial slice currently checks Apple Events Automation permission only; native Accessibility trust and UI discovery are not yet implemented.
+- `batuta-desktop-windows`: Windows UI Automation provider (planned).
+- `batuta-desktop-linux`: Linux accessibility/input provider (planned).
+- `batuta-desktop-tools`: typed desktop operations and tool descriptors (planned).
 
 A small `batuta-automation-api` may be introduced only for concepts proven to have the same semantics across browser and desktop. Candidate concepts include capability descriptors, execution metadata, cancellation/deadlines and evidence references. Browser pages and desktop windows remain separate domain concepts.
 
@@ -53,6 +54,8 @@ A small `batuta-automation-api` may be introduced only for concepts proven to ha
 Desktop providers advertise support such as accessibility-tree inspection, semantic control invocation, screenshots, keyboard input, pointer input, clipboard access and window management. Callers must be able to inspect those capabilities before invoking operations.
 
 Desktop interaction prioritizes native accessibility APIs and semantic controls. Screenshot and coordinate-based interaction are fallbacks, not the primary abstraction. Browser interaction continues to use browser-native concepts such as pages, tabs, DOM and accessibility snapshots.
+
+The macOS module must keep Apple Events Automation permission separate from the distinct Accessibility trust permission. A System Events Apple Events probe cannot be presented as proof that the process is trusted for Accessibility APIs. Permission probes are explicit, bounded operations and must not run during service discovery or class loading.
 
 ## Dependency selection
 
