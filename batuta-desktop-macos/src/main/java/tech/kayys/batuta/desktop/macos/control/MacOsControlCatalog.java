@@ -126,6 +126,9 @@ public final class MacOsControlCatalog {
                 if (!descriptor.enabled()) {
                     throw new IllegalStateException("The accessibility control is disabled.");
                 }
+                if (!descriptor.visible()) {
+                    throw new IllegalStateException("The accessibility control is not visible.");
+                }
             }
 
             private MacOsControlActionSource actions() {
