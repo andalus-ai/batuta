@@ -16,15 +16,30 @@ service discovery or provider registration. The Accessibility trust probe return
 `GRANTED`, `DENIED`, `UNAVAILABLE` or `UNKNOWN`; a missing native framework is
 not misreported as a user denial. Raw native or AppleScript output is not exposed.
 
+## Running application discovery
+
+`MacOsRunningApplicationCatalog` lists running application instances through
+AppKit's `NSWorkspace` API and maps them to the provider-neutral
+`ApplicationDescriptor`. Instance identifiers combine the bundle identifier
+(or a process fallback) with the process identifier, so multiple instances are
+not collapsed into one entry.
+
+This metadata query does not inspect windows or accessibility elements and does
+not require Accessibility trust or Apple Events Automation consent. Window and
+control discovery will be a separate operation and must check Accessibility trust
+before querying the Accessibility API. A non-macOS invocation fails explicitly
+rather than returning an empty list.
+
 JNA is a dependency of this macOS provider only. It does not leak into the platform-
 neutral desktop API/runtime or browser-only applications.
 
 ## Planned implementation sequence
 
 1. Permission and environment diagnostics, keeping Automation and Accessibility trust distinct.
-2. Application and window discovery through Accessibility APIs.
-3. Accessibility tree traversal and semantic control operations.
-4. Keyboard and pointer input.
-5. Screenshot evidence as a policy-controlled fallback.
+2. Running application metadata discovery through `NSWorkspace`.
+3. Window discovery through the Accessibility API, with explicit trust-state handling.
+4. Accessibility tree traversal and semantic control operations.
+5. Keyboard and pointer input.
+6. Screenshot evidence as a policy-controlled fallback.
 
 Native integration tests must run on macOS and remain separate from generic CI.
