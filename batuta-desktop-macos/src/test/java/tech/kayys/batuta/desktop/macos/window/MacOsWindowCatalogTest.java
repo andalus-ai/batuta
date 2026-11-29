@@ -45,8 +45,8 @@ class MacOsWindowCatalogTest {
         assertThatThrownBy(() -> catalog.listWindows(412))
                 .isInstanceOf(MacOsAccessibilityAccessException.class)
                 .hasMessageContaining("Accessibility")
-                .extracting("status")
-                .isEqualTo(AccessibilityPermissionStatus.DENIED);
+                .satisfies(error -> assertThat(((MacOsAccessibilityAccessException) error).status())
+                        .isEqualTo(AccessibilityPermissionStatus.DENIED));
     }
 
     @Test
