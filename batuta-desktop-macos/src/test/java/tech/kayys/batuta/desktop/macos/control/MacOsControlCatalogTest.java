@@ -71,6 +71,82 @@ class MacOsControlCatalogTest {
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
+    @Test
+    void semanticControlDelegatesFocusInvokeAndTextToProviderSource() {
+        var calls = new java.util.ArrayList<String>();
+        MacOsControlActionSource actions = new MacOsControlActionSource() {
+            public void focus(int pid, int window, String id) { calls.add("focus:" + pid + ":" + window + ":" + id); }
+            public void invoke(int pid, int window, String id) { calls.add("invoke:" + pid + ":" + window + ":" + id); }
+            public void setValue(int pid, int window, String id, String value) {
+                calls.add("value:" + pid + ":" + window + ":" + id + ":" + value);
+            }
+        };
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> List.of(snapshot("0.2", Optional.empty(),
+                        ControlRole.TEXT_FIELD, "Search")),
+                () -> actions);
+        var descriptor = catalog.listControls(73, 1, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, 1, descriptor);
+
+        control.focus();
+        control.invoke();
+        control.setValue("batuta");
+
+        assertThat(calls).containsExactly(
+                "focus:73:1:0.2", "invoke:73:1:0.2", "value:73:1:0.2:batuta");
+    }
+
+    @Test
+    void semanticControlRejectsForeignSnapshotIdentifiers() {
+        var catalog = catalog((pid, window, limits) -> List.of());
+        var foreign = new tech.kayys.batuta.desktop.api.control.ControlDescriptor(
+                new tech.kayys.batuta.desktop.api.id.ControlId("pid:99:window:0:node:0"),
+                Optional.empty(), ControlRole.BUTTON, "Save", Optional.empty(),
+                Optional.empty(), true, true, false);
+
+        assertThatThrownBy(() -> catalog.control(73, 0, foreign))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not belong");
+    }
+
+    @Test
+    void semanticControlRechecksAccessibilityPermissionBeforeEveryAction() {
+        var status = new java.util.concurrent.atomic.AtomicReference<>(AccessibilityPermissionStatus.GRANTED);
+        var catalog = new MacOsControlCatalog(
+                () -> true,
+                () -> new AccessibilityPermissionReport(status.get(), Instant.parse("2026-01-01T00:00:00Z"),
+                        Optional.empty()),
+                (pid, window, limits) -> List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")),
+                () -> new MacOsControlActionSource() {
+                    public void focus(int pid, int window, String id) { }
+                    public void invoke(int pid, int window, String id) { }
+                    public void setValue(int pid, int window, String id, String value) { }
+                });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, 0, descriptor);
+        status.set(AccessibilityPermissionStatus.DENIED);
+
+        assertThatThrownBy(control::invoke)
+                .isInstanceOf(MacOsAccessibilityAccessException.class);
+    }
+
+    @Test
+    void disabledControlsCannotBeActedOn() {
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> List.of(new MacOsControlSnapshot(
+                        "0", Optional.empty(), ControlRole.BUTTON, "Disabled", Optional.empty(),
+                        false, true, false)),
+                () -> { throw new AssertionError("action source must not be created"); });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, 0, descriptor);
+
+        assertThatThrownBy(control::invoke)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("disabled");
+    }
+
     private static MacOsControlCatalog catalog(MacOsAccessibilityTreeSource source) {
         return new MacOsControlCatalog(() -> true, MacOsControlCatalogTest::granted, source);
     }
