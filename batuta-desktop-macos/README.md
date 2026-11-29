@@ -33,6 +33,21 @@ rather than returning an empty list.
 JNA is a dependency of this macOS provider only. It does not leak into the platform-
 neutral desktop API/runtime or browser-only applications.
 
+## Window discovery
+
+`MacOsWindowCatalog` uses the macOS Accessibility API to enumerate an
+application's top-level windows. It checks the current process's Accessibility
+trust state before making native AX calls and raises
+`MacOsAccessibilityAccessException` with the observed permission status when
+access is not granted. It never requests consent or attempts to automate the
+privacy dialog.
+
+Window descriptors expose title, focused/minimized state and a provider-scoped
+snapshot identifier. Bounds remain absent until AX position/size conversion is
+implemented and validated. Window identifiers are explicitly snapshot-scoped;
+callers must not persist them as durable identities across application changes
+or sessions.
+
 ## Planned implementation sequence
 
 1. Permission and environment diagnostics, keeping Automation and Accessibility trust distinct.
