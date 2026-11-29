@@ -70,9 +70,27 @@ finishes, including exceptional exits.
 
 The walker tracks visited native element addresses to avoid cycles and enforces
 both depth and node budgets during enumeration (not only after building the
-result). The catalog returns provider-neutral descriptors; geometry and actions
-are not part of this discovery slice. Native AX behavior still requires validation
-on a macOS host, including applications with unusual accessibility hierarchies.
+result). The catalog returns provider-neutral descriptors; geometry remains absent until
+AX position/size conversion is validated. Native AX behavior still requires
+validation on a macOS host, including applications with unusual accessibility
+hierarchies.
+
+## Semantic control actions
+
+`MacOsControlCatalog.control(pid, windowIndex, descriptor)` creates a handle that
+implements the existing provider-neutral `DesktopControl` contract: `focus`,
+`invoke` (`AXPress`) and textual `setValue` (`AXValue`). The handle accepts only
+control identifiers produced for the same process/window snapshot. It checks
+Accessibility trust again before each action and refuses disabled controls.
+
+The action adapter resolves the snapshot's child-index path afresh for every
+operation, so native AX handles are never retained by the public control object.
+A stale window or child path fails explicitly and callers must rediscover the
+window and controls. Unsupported AX operations surface as provider errors; there
+is no implicit keyboard or pointer fallback. Providers must advertise the
+corresponding semantic-control and control-value features before exposing these
+operations through a desktop session. The native adapter is covered by an
+injected-source contract test, but still needs live macOS validation.
 
 ## Planned implementation sequence
 
@@ -80,7 +98,8 @@ on a macOS host, including applications with unusual accessibility hierarchies.
 2. Running application metadata discovery through `NSWorkspace`.
 3. Window discovery through the Accessibility API, with explicit trust-state handling.
 4. Bounded semantic accessibility-tree traversal and control catalog mapping.
-5. Semantic control actions, then keyboard and pointer fallbacks.
-6. Screenshot evidence as a policy-controlled fallback.
+5. Semantic focus, invoke and text-value actions through `DesktopControl`.
+6. Keyboard and pointer input as separately advertised fallback capabilities.
+7. Screenshot evidence as a policy-controlled fallback.
 
 Native integration tests must run on macOS and remain separate from generic CI.
