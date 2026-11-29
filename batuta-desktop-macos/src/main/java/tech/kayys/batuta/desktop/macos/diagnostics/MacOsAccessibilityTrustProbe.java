@@ -3,6 +3,7 @@ package tech.kayys.batuta.desktop.macos.diagnostics;
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -26,8 +27,8 @@ public final class MacOsAccessibilityTrustProbe {
     }
 
     MacOsAccessibilityTrustProbe(BooleanSupplier macOs, BooleanSupplier nativeTrustQuery) {
-        this.macOs = macOs;
-        this.nativeTrustQuery = nativeTrustQuery;
+        this.macOs = Objects.requireNonNull(macOs, "macOs");
+        this.nativeTrustQuery = Objects.requireNonNull(nativeTrustQuery, "nativeTrustQuery");
     }
 
     /** Performs the native check only when explicitly invoked. */
