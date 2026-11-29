@@ -82,14 +82,13 @@ Do not add desktop types to `batuta-api` or browser-specific types to `batuta-de
 ## Change workflow
 
 Before adding a module or abstraction:
-1. Inspect existing contracts and reuse them only when their semantics match.
+1. Inspect existing contracts and reuse them only when semantics match.
 2. Identify the owning module and dependency direction.
 3. Keep the change narrow and cohesive.
 4. Add tests and update documentation with the implementation.
 5. Check public API compatibility and optional dependency behavior.
 
 Avoid speculative framework layers, duplicate abstractions, giant facade classes, platform conditionals in common modules and unrelated refactors.
-
 
 ## Desktop runtime implementation rules
 
@@ -99,3 +98,13 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Session wrappers must make close idempotent and reject operations after closure.
 - A session must not advertise features that its provider did not declare.
 - Keep provider discovery separate from provider construction where construction requires platform permissions or native resources.
+
+## macOS provider rules
+
+- Permission checks must be explicit operations; never trigger macOS consent prompts during class loading or ServiceLoader discovery.
+- Report permission states distinctly (granted, denied, unavailable, unknown); do not infer denial from arbitrary process failures.
+- Bound every subprocess/native call with a timeout and ensure interruption/cancellation terminates the child process.
+- Never expose raw AppleScript/native error output by default; translate it into stable, non-sensitive diagnostics.
+- Do not modify TCC databases, automate permission dialogs, or bypass macOS consent.
+- Keep native macOS integration tests separate from generic CI and run them only on macOS.
+- Advertise only capabilities that are actually implemented and permission-available for the active session.
