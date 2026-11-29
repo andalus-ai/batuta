@@ -50,6 +50,14 @@ class MacOsWindowCatalogTest {
     }
 
     @Test
+    void defaultCatalogDefersNativeFrameworkLoadingOnNonMacOs() {
+        if (!System.getProperty("os.name", "").toLowerCase().contains("mac")) {
+            assertThatThrownBy(() -> new MacOsWindowCatalog().listWindows(412))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        }
+    }
+
+    @Test
     void rejectsInvalidPidBeforeNativeAccess() {
         var catalog = new MacOsWindowCatalog(
                 () -> true,
