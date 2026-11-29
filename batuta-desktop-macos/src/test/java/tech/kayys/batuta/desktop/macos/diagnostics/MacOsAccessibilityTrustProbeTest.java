@@ -26,6 +26,19 @@ class MacOsAccessibilityTrustProbeTest {
     }
 
     @Test
+    void reportsNativeFrameworkFailureAsUnavailableRatherThanDenied() {
+        var probe = new MacOsAccessibilityTrustProbe(() -> true, () -> {
+            throw new UnsatisfiedLinkError("native framework details");
+        });
+
+        var report = probe.check();
+
+        assertThat(report.status()).isEqualTo(AccessibilityPermissionStatus.UNAVAILABLE);
+        assertThat(report.diagnostic()).contains("framework could not be queried");
+        assertThat(report.diagnostic().orElseThrow()).doesNotContain("native framework details");
+    }
+
+    @Test
     void doesNotLoadNativeFrameworkOffMacOs() {
         AtomicBoolean nativeCall = new AtomicBoolean();
         var probe = new MacOsAccessibilityTrustProbe(() -> false, () -> {
