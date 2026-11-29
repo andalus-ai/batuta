@@ -7,7 +7,7 @@ Batuta is a modular Java automation platform for **browser and desktop automatio
 
 Batuta is an automation execution platform, not an autonomous agent orchestrator. It can be embedded in ordinary Java applications or used by agent frameworks such as Andalus.
 
-> **Current implementation status:** browser automation is implemented through the existing Chromium/CDP modules. Desktop API contracts and provider-neutral runtime are implemented. The macOS provider currently contains explicit Accessibility permission diagnostics; native application/window discovery and interaction are the next implementation slices.
+> **Current implementation status:** browser automation is implemented through the existing Chromium/CDP modules. Desktop API contracts and provider-neutral runtime are implemented. The macOS module currently contains explicit Apple Events Automation permission diagnostics; native Accessibility trust checks, application/window discovery and interaction are the next implementation slices.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ Batuta is organized around independently selectable automation capabilities:
 | `batuta-desktop-api` | Platform-neutral desktop sessions, applications, windows, accessibility controls, input and provider SPI | Implemented |
 | `batuta-desktop-runtime` | Desktop provider registry and session lifecycle | Implemented |
 | `batuta-desktop-testkit` | Reusable desktop provider contract tests and fixtures | In progress |
-| `batuta-desktop-macos` | macOS Accessibility permission diagnostics and native provider | Diagnostics implemented; native provider in progress |
+| `batuta-desktop-macos` | macOS permission diagnostics and native provider | Automation diagnostics implemented; native provider in progress |
 | `batuta-desktop-windows` | Windows UI Automation provider | Planned |
 | `batuta-desktop-linux` | Linux accessibility and interaction provider | Planned |
 
@@ -124,4 +124,4 @@ Provider IDs are explicit; the runtime does not guess which provider should be s
 
 ## macOS permission diagnostics
 
-The macOS module exposes an explicit Accessibility permission probe. It may invoke the standard macOS System Events consent flow, so it is never executed during provider discovery or class loading. The result is translated into stable permission states and does not expose raw process output.
+The macOS module currently provides an explicit Apple Events Automation permission probe against System Events. This is distinct from the macOS Accessibility trust permission. The probe may trigger the standard Automation consent flow, so it is never executed during provider discovery or class loading. It does not modify TCC permissions or bypass consent.
