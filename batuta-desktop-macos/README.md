@@ -1,23 +1,23 @@
 # Batuta macOS Desktop Provider
 
 The macOS module is the platform-specific home for Apple Events and Accessibility
-integration. It depends on the platform-neutral desktop API and does not add native
-dependencies to API or runtime consumers.
+integration. It depends on the platform-neutral desktop API and keeps JNA isolated
+inside this optional provider module.
 
-## Current slice: Automation permission diagnostics
+## Permission diagnostics
 
-`MacOsAutomationPermissionProbe` performs an explicit, bounded Apple Events check
-against System Events. It may trigger the standard macOS Automation consent prompt,
-so it is never invoked during class loading, service discovery or provider registration.
+Two independent macOS privacy permissions are reported separately:
 
-**Important:** Apple Events Automation permission and macOS Accessibility trust are
-separate TCC permissions. This probe checks only Automation permission; it does not
-claim to verify Accessibility trust. The next native integration slice will add a
-separate, accurate Accessibility trust check.
+- `MacOsAutomationPermissionProbe` checks Apple Events Automation access to System Events. It may trigger the standard macOS Automation consent prompt.
+- `MacOsAccessibilityTrustProbe` calls the native `AXIsProcessTrusted` API to read the current process's Accessibility trust state. It does not display a prompt, grant permission or modify TCC settings.
 
-The result distinguishes granted, denied, unavailable and unknown. Raw process output
-is not returned to callers or logged. The probe does not modify TCC permissions or
-attempt to bypass operating-system consent.
+Both probes are explicit operations and are never invoked during class loading,
+service discovery or provider registration. The Accessibility trust probe returns
+`GRANTED`, `DENIED`, `UNAVAILABLE` or `UNKNOWN`; a missing native framework is
+not misreported as a user denial. Raw native or AppleScript output is not exposed.
+
+JNA is a dependency of this macOS provider only. It does not leak into the platform-
+neutral desktop API/runtime or browser-only applications.
 
 ## Planned implementation sequence
 
