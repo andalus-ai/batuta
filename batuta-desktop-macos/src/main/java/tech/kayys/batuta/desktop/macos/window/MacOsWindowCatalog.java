@@ -1,0 +1,69 @@
+package tech.kayys.batuta.desktop.macos.window;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import tech.kayys.batuta.desktop.api.geometry.ScreenRectangle;
+import tech.kayys.batuta.desktop.api.id.WindowId;
+import tech.kayys.batuta.desktop.api.window.WindowDescriptor;
+import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionReport;
+import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionStatus;
+import tech.kayys.batuta.desktop.macos.diagnostics.MacOsAccessibilityTrustProbe;
+
+/**
+ * Discovers top-level windows for a process through macOS Accessibility.
+ * Window IDs are snapshot-scoped because AX does not guarantee a stable
+ * cross-session identifier for every application window.
+ */
+public final class MacOsWindowCatalog {
+    private final BooleanSupplier macOs;
+    private final Supplier<AccessibilityPermissionReport> permissionCheck;
+    private final MacOsWindowSource source;
+
+    public MacOsWindowCatalog() {
+        this(
+                () -> System.getProperty("os.name", "").toLowerCase().contains("mac"),
+                new MacOsAccessibilityTrustProbe()::check,
+                new MacOsAccessibilityWindowSource());
+    }
+
+    MacOsWindowCatalog(
+            BooleanSupplier macOs,
+            Supplier<AccessibilityPermissionReport> permissionCheck,
+            MacOsWindowSource source) {
+        this.macOs = Objects.requireNonNull(macOs, "macOs");
+        this.permissionCheck = Objects.requireNonNull(permissionCheck, "permissionCheck");
+        this.source = Objects.requireNonNull(source, "source");
+    }
+
+    public List<WindowDescriptor> listWindows(int processIdentifier) {
+        if (processIdentifier <= 0) {
+            throw new IllegalArgumentException("processIdentifier must be positive");
+        }
+        if (!macOs.getAsBoolean()) {
+            throw new UnsupportedOperationException("Window discovery is available only on macOS.");
+        }
+
+        AccessibilityPermissionReport report = permissionCheck.get();
+        if (report.status() != AccessibilityPermissionStatus.GRANTED) {
+            throw new MacOsAccessibilityAccessException(report);
+        }
+
+        List<MacOsWindowSnapshot> snapshots = source.listWindows(processIdentifier);
+        return java.util.stream.IntStream.range(0, snapshots.size())
+                .mapToObj(index -> {
+                    MacOsWindowSnapshot snapshot = snapshots.get(index);
+                    String identity = snapshot.nativeIdentifier()
+                            .filter(value -> !value.isBlank())
+                            .orElse(Integer.toString(index));
+                    return new WindowDescriptor(
+                            new WindowId(processIdentifier + ":" + identity),
+                            snapshot.title(),
+                            java.util.Optional.<ScreenRectangle>empty(),
+                            snapshot.focused(),
+                            snapshot.minimized());
+                })
+                .toList();
+    }
+}
