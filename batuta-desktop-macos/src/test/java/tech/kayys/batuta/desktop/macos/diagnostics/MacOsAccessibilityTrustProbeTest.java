@@ -22,7 +22,8 @@ class MacOsAccessibilityTrustProbeTest {
         var report = MacOsAccessibilityTrustProbe.fromNativeResult(false, checkedAt);
 
         assertThat(report.status()).isEqualTo(AccessibilityPermissionStatus.DENIED);
-        assertThat(report.diagnostic()).contains("Privacy & Security > Accessibility");
+        assertThat(report.diagnostic())
+                .hasValueSatisfying(message -> assertThat(message).contains("Privacy & Security > Accessibility"));
     }
 
     @Test
@@ -34,7 +35,8 @@ class MacOsAccessibilityTrustProbeTest {
         var report = probe.check();
 
         assertThat(report.status()).isEqualTo(AccessibilityPermissionStatus.UNAVAILABLE);
-        assertThat(report.diagnostic()).contains("framework could not be queried");
+        assertThat(report.diagnostic())
+                .hasValueSatisfying(message -> assertThat(message).contains("framework could not be queried"));
         assertThat(report.diagnostic().orElseThrow()).doesNotContain("native framework details");
     }
 
