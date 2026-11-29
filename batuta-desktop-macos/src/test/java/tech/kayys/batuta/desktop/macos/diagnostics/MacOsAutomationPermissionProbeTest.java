@@ -15,7 +15,7 @@ class MacOsAutomationPermissionProbeTest {
 
         assertThat(report.status()).isEqualTo(AutomationPermissionStatus.DENIED);
         assertThat(report.diagnostic()).contains("Privacy & Security > Automation");
-        assertThat(report.diagnostic()).doesNotContain("-1743");
+        assertThat(report.diagnostic().orElseThrow()).doesNotContain("-1743");
     }
 
     @Test
