@@ -74,7 +74,8 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
                 ownedReferences.add(children);
                 long childCount = cf.CFArrayGetCount(children);
                 List<Node> childNodes = new ArrayList<>((int) Math.min(childCount, limits.maxNodes()));
-                for (long index = 0; index < childCount; index++) {
+                long remainingBudget = limits.maxNodes() - snapshots.size() - pending.size();
+                for (long index = 0; index < childCount && childNodes.size() < remainingBudget; index++) {
                     Pointer child = cf.CFArrayGetValueAtIndex(children, index);
                     if (isNull(child)) continue;
                     long childAddress = Pointer.nativeValue(child);
@@ -131,7 +132,8 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
                     ? ControlRole.COMBO_BOX : ControlRole.TEXT_FIELD;
             case "AXTextArea" -> ControlRole.TEXT_AREA;
             case "AXList" -> ControlRole.LIST;
-            case "AXRow" -> ControlRole.LIST_ITEM;
+            case "AXRow" -> ControlRole.TABLE_ROW;
+            case "AXListItem" -> ControlRole.LIST_ITEM;
             case "AXMenu", "AXMenuBar" -> ControlRole.MENU;
             case "AXMenuItem", "AXMenuBarItem" -> ControlRole.MENU_ITEM;
             case "AXTab" -> ControlRole.TAB;
@@ -140,7 +142,9 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
             case "AXImage" -> ControlRole.IMAGE;
             case "AXStaticText" -> ControlRole.LABEL;
             case "AXSlider", "AXIncrementor" -> ControlRole.SLIDER;
-            case "AXTable", "AXOutline" -> ControlRole.TABLE;
+            case "AXTable" -> ControlRole.TABLE;
+            case "AXOutline" -> ControlRole.TREE;
+            case "AXTreeItem" -> ControlRole.TREE_ITEM;
             case "AXCell" -> ControlRole.TABLE_CELL;
             case "AXTree" -> ControlRole.TREE;
             case "AXBrowser", "AXWebArea" -> ControlRole.GROUP;
