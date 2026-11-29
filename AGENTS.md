@@ -101,11 +101,13 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 
 ## macOS provider rules
 
-- Keep Apple Events Automation permission distinct from Accessibility trust; a System Events Apple Events probe is not evidence that AX access is trusted.
-- Permission checks must be explicit operations; never trigger macOS consent prompts during class loading or ServiceLoader discovery.
-- Report permission states distinctly (granted, denied, unavailable, unknown); do not infer denial from arbitrary process failures.
-- Bound every subprocess/native call with a timeout and ensure interruption/cancellation terminates the child process.
+- Keep Apple Events Automation permission distinct from Accessibility trust; neither probe may infer the other permission.
+- Run permission checks only when explicitly requested, never during class loading or ServiceLoader discovery.
+- Apple Events probing may prompt through the normal macOS consent flow; the `AXIsProcessTrusted` query must remain non-prompting and must not request or grant consent.
+- Report granted, denied, unavailable and unknown states distinctly; do not infer denial from arbitrary native/process failures.
+- Bound subprocesses with timeouts and terminate them on timeout/interruption. Keep synchronous native trust queries off shared event-loop threads and document their non-prompting behavior.
 - Never expose raw AppleScript/native error output by default; translate it into stable, non-sensitive diagnostics.
 - Do not modify TCC databases, automate permission dialogs, or bypass macOS consent.
+- Keep JNA and any native dependencies confined to the macOS provider module.
 - Keep native macOS integration tests separate from generic CI and run them only on macOS.
 - Advertise only capabilities that are actually implemented and permission-available for the active session.
