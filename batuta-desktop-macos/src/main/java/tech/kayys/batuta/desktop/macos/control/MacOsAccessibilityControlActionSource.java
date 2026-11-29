@@ -30,12 +30,15 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
     public void focus(int pid, int windowIndex, String identifier) {
         withElement(pid, windowIndex, identifier, element -> {
             Pointer key = string("AXFocused");
-            Pointer value = cf.CFBooleanCreate(Pointer.NULL, (byte) 1);
-            requirePointer(value, "Could not create the Accessibility focus value.");
             try {
-                requireSuccess(ax.AXUIElementSetAttributeValue(element, key, value), "focus");
+                Pointer value = cf.CFBooleanCreate(Pointer.NULL, (byte) 1);
+                requirePointer(value, "Could not create the Accessibility focus value.");
+                try {
+                    requireSuccess(ax.AXUIElementSetAttributeValue(element, key, value), "focus");
+                } finally {
+                    release(value);
+                }
             } finally {
-                release(value);
                 release(key);
             }
         });
@@ -58,11 +61,14 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         Objects.requireNonNull(value, "value");
         withElement(pid, windowIndex, identifier, element -> {
             Pointer key = string("AXValue");
-            Pointer nativeValue = string(value);
             try {
-                requireSuccess(ax.AXUIElementSetAttributeValue(element, key, nativeValue), "set value");
+                Pointer nativeValue = string(value);
+                try {
+                    requireSuccess(ax.AXUIElementSetAttributeValue(element, key, nativeValue), "set value");
+                } finally {
+                    release(nativeValue);
+                }
             } finally {
-                release(nativeValue);
                 release(key);
             }
         });
