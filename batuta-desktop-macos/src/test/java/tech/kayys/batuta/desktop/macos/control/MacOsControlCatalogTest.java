@@ -186,6 +186,43 @@ class MacOsControlCatalogTest {
         assertThat(calls).containsExactly(4);
     }
 
+
+    @Test
+    void semanticControlRejectsAReusedPathWhoseAccessibleIdentityChanged() {
+        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
+                snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")));
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> current.get(),
+                () -> { throw new AssertionError("action source must not be created"); });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, 0, descriptor);
+        current.set(List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Cancel")));
+
+        assertThatThrownBy(control::invoke)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("changed identity");
+    }
+
+    @Test
+    void semanticControlRejectsAmbiguousRoleAndNameBeforeDispatch() {
+        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
+                snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")));
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> current.get(),
+                () -> { throw new AssertionError("action source must not be created"); });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, 0, descriptor);
+        current.set(List.of(
+                snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save"),
+                snapshot("1", Optional.empty(), ControlRole.BUTTON, "Save")));
+
+        assertThatThrownBy(control::invoke)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ambiguous");
+    }
+
     private static MacOsControlCatalog catalog(MacOsAccessibilityTreeSource source) {
         return new MacOsControlCatalog(() -> true, MacOsControlCatalogTest::granted, source);
     }
