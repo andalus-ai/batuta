@@ -128,3 +128,18 @@ Window/control operations continue to perform their own Accessibility trust
 checks. This session adapter does not imply that Automation permission is
 granted, and it does not add launch, activation, screenshot or input behavior.
 Native session behavior still requires live macOS host validation.
+
+## Window geometry
+
+Window discovery reads the Accessibility `AXPosition` and `AXSize` values and
+maps valid `AXValue` CGPoint/CGSize pairs into provider-neutral
+`ScreenRectangle` logical desktop coordinates. Position and size must both be
+available and finite, and all values must fit the API's integer coordinate range.
+Negative screen origins are preserved for displays arranged left of or above the
+primary display. Invalid, unsupported or missing values leave bounds absent.
+
+These bounds are discovery metadata, not an authorization grant. Any future
+coordinate input must re-resolve the selected window and validate the requested
+point against current bounds immediately before dispatch. Native AX geometry and
+coordinate-space behavior still require live validation on macOS, including
+multi-display and mixed-DPI configurations.
