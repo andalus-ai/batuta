@@ -43,6 +43,19 @@ class MacOsDesktopProviderTest {
     }
 
     @Test
+    void allowlistAcceptsStableBundleIdButNotGenericProcessFallback() {
+        assertThat(MacOsDesktopSession.isAllowedApplication(
+                new tech.kayys.batuta.desktop.api.id.ApplicationId("com.example.editor:412"),
+                Set.of("com.example.editor"))).isTrue();
+        assertThat(MacOsDesktopSession.isAllowedApplication(
+                new tech.kayys.batuta.desktop.api.id.ApplicationId("process:412"),
+                Set.of("process"))).isFalse();
+        assertThat(MacOsDesktopSession.isAllowedApplication(
+                new tech.kayys.batuta.desktop.api.id.ApplicationId("process:412"),
+                Set.of("process:412"))).isTrue();
+    }
+
+    @Test
     void requiresAnExplicitApplicationAllowlist() {
         var provider = new MacOsDesktopProvider(
                 () -> true, new MacOsRunningApplicationCatalog(),
