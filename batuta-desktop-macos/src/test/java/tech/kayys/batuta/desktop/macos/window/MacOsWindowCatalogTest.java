@@ -99,6 +99,40 @@ class MacOsWindowCatalogTest {
                 .hasMessageContaining("only on macOS");
     }
 
+
+    @Test
+    void resolvesWindowAgainAfterTheApplicationReordersItsWindows() {
+        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
+                new MacOsWindowSnapshot("Editor", false, false, Optional.of("editor"), Optional.empty()),
+                new MacOsWindowSnapshot("Inspector", false, false, Optional.of("inspector"), Optional.empty())));
+        var catalog = new MacOsWindowCatalog(() -> true, MacOsWindowCatalogTest::granted, pid -> current.get());
+        var original = catalog.listWindows(412).get(0);
+
+        current.set(List.of(
+                new MacOsWindowSnapshot("Inspector", false, false, Optional.of("inspector"), Optional.empty()),
+                new MacOsWindowSnapshot("Editor", false, false, Optional.of("editor"), Optional.empty())));
+
+        assertThat(catalog.resolveWindowIndex(412, original)).isEqualTo(1);
+    }
+
+    @Test
+    void refusesToResolveWindowsWithoutUniqueNativeIdentifiers() {
+        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
+                new MacOsWindowSnapshot("Editor", false, false, Optional.empty(), Optional.empty())));
+        var catalog = new MacOsWindowCatalog(() -> true, MacOsWindowCatalogTest::granted, pid -> current.get());
+        var original = catalog.listWindows(412).getFirst();
+
+        assertThatThrownBy(() -> catalog.resolveWindowIndex(412, original))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("unique Accessibility identifier");
+
+        current.set(List.of(
+                new MacOsWindowSnapshot("Editor", false, false, Optional.of("duplicate"), Optional.empty()),
+                new MacOsWindowSnapshot("Inspector", false, false, Optional.of("duplicate"), Optional.empty())));
+        assertThatThrownBy(() -> catalog.resolveWindowIndex(412, original))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
     private static AccessibilityPermissionReport granted() {
         return new AccessibilityPermissionReport(
                 AccessibilityPermissionStatus.GRANTED,
