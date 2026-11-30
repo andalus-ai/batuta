@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
+import java.util.function.Supplier;\nimport java.util.function.IntSupplier;
 import tech.kayys.batuta.desktop.api.control.ControlDescriptor;
 import tech.kayys.batuta.desktop.api.control.DesktopControl;
 import tech.kayys.batuta.desktop.api.id.ControlId;
@@ -88,9 +88,21 @@ public final class MacOsControlCatalog {
      * resolves the native element again; native handles are never retained.
      */
     public DesktopControl control(int processIdentifier, int windowIndex, ControlDescriptor descriptor) {
+        return control(processIdentifier, () -> windowIndex, descriptor);
+    }
+
+    /**
+     * Creates a semantic handle whose window index is resolved from the latest
+     * provider snapshot for every operation. The supplier must fail closed when
+     * the original window cannot be uniquely identified.
+     */
+    public DesktopControl control(
+            int processIdentifier, IntSupplier currentWindowIndex, ControlDescriptor descriptor) {
         Objects.requireNonNull(descriptor, "descriptor");
-        requireAccess(processIdentifier, windowIndex);
-        String prefix = "pid:" + processIdentifier + ":window:" + windowIndex + ":node:";
+        Objects.requireNonNull(currentWindowIndex, "currentWindowIndex");
+        int initialWindowIndex = currentWindowIndex.getAsInt();
+        requireAccess(processIdentifier, initialWindowIndex);
+        String prefix = "pid:" + processIdentifier + ":window:" + initialWindowIndex + ":node:";
         String id = descriptor.id().value();
         if (!id.startsWith(prefix)) {
             throw new IllegalArgumentException("Control descriptor does not belong to this application/window snapshot.");
@@ -105,24 +117,24 @@ public final class MacOsControlCatalog {
             @Override
             public void invoke() {
                 requireActionable();
-                actions().invoke(processIdentifier, windowIndex, nativeIdentifier);
+                actions().invoke(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier);
             }
 
             @Override
             public void focus() {
                 requireActionable();
-                actions().focus(processIdentifier, windowIndex, nativeIdentifier);
+                actions().focus(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier);
             }
 
             @Override
             public void setValue(String value) {
                 requireActionable();
                 Objects.requireNonNull(value, "value");
-                actions().setValue(processIdentifier, windowIndex, nativeIdentifier, value);
+                actions().setValue(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier, value);
             }
 
             private void requireActionable() {
-                requireAccess(processIdentifier, windowIndex);
+                requireAccess(processIdentifier, currentWindowIndex.getAsInt());
                 if (!descriptor.enabled()) {
                     throw new IllegalStateException("The accessibility control is disabled.");
                 }
@@ -137,26 +149,3 @@ public final class MacOsControlCatalog {
         };
     }
 
-    private void requireAccess(int processIdentifier, int windowIndex) {
-        if (processIdentifier <= 0) throw new IllegalArgumentException("processIdentifier must be positive");
-        if (windowIndex < 0) throw new IllegalArgumentException("windowIndex must not be negative");
-        if (!macOs.getAsBoolean()) {
-            throw new UnsupportedOperationException("macOS Accessibility operations are available only on macOS.");
-        }
-        AccessibilityPermissionReport report = permissionCheck.get();
-        if (report.status() != AccessibilityPermissionStatus.GRANTED) {
-            throw new MacOsAccessibilityAccessException(report);
-        }
-    }
-
-    private static ControlId controlId(int pid, int window, String nativeId) {
-        return new ControlId("pid:" + pid + ":window:" + window + ":node:" + nativeId);
-    }
-
-    private static String requireIdentifier(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Accessibility source returned a blank node identifier.");
-        }
-        return value;
-    }
-}
