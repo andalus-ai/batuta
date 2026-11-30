@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 import tech.kayys.batuta.desktop.api.control.ControlDescriptor;
 import tech.kayys.batuta.desktop.api.control.DesktopControl;
 import tech.kayys.batuta.desktop.api.id.ControlId;
@@ -150,3 +150,27 @@ public final class MacOsControlCatalog {
         };
     }
 
+
+    private void requireAccess(int processIdentifier, int windowIndex) {
+        if (processIdentifier <= 0) throw new IllegalArgumentException("processIdentifier must be positive");
+        if (windowIndex < 0) throw new IllegalArgumentException("windowIndex must not be negative");
+        if (!macOs.getAsBoolean()) {
+            throw new UnsupportedOperationException("macOS Accessibility operations are available only on macOS.");
+        }
+        AccessibilityPermissionReport report = permissionCheck.get();
+        if (report.status() != AccessibilityPermissionStatus.GRANTED) {
+            throw new MacOsAccessibilityAccessException(report);
+        }
+    }
+
+    private static ControlId controlId(int pid, int window, String nativeId) {
+        return new ControlId("pid:" + pid + ":window:" + window + ":node:" + nativeId);
+    }
+
+    private static String requireIdentifier(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Accessibility source returned a blank node identifier.");
+        }
+        return value;
+    }
+}
