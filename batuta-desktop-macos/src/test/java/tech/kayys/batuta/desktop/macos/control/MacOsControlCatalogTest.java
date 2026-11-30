@@ -76,10 +76,10 @@ class MacOsControlCatalogTest {
     void semanticControlDelegatesFocusInvokeAndTextToProviderSource() {
         var calls = new java.util.ArrayList<String>();
         MacOsControlActionSource actions = new MacOsControlActionSource() {
-            public void focus(int pid, int window, String id) { calls.add("focus:" + pid + ":" + window + ":" + id); }
-            public void invoke(int pid, int window, String id) { calls.add("invoke:" + pid + ":" + window + ":" + id); }
-            public void setValue(int pid, int window, String id, String value) {
-                calls.add("value:" + pid + ":" + window + ":" + id + ":" + value);
+            public void focus(int pid, int window, String id, String axIdentifier) { calls.add("focus:" + pid + ":" + window + ":" + id + ":" + axIdentifier); }
+            public void invoke(int pid, int window, String id, String axIdentifier) { calls.add("invoke:" + pid + ":" + window + ":" + id + ":" + axIdentifier); }
+            public void setValue(int pid, int window, String id, String axIdentifier, String value) {
+                calls.add("value:" + pid + ":" + window + ":" + id + ":" + axIdentifier + ":" + value);
             }
         };
         var catalog = new MacOsControlCatalog(
@@ -95,7 +95,7 @@ class MacOsControlCatalogTest {
         control.setValue("batuta");
 
         assertThat(calls).containsExactly(
-                "focus:73:1:0.2", "invoke:73:1:0.2", "value:73:1:0.2:batuta");
+                "focus:73:1:0.2:ax:0.2", "invoke:73:1:0.2:ax:0.2", "value:73:1:0.2:ax:0.2:batuta");
     }
 
     @Test
@@ -120,9 +120,9 @@ class MacOsControlCatalogTest {
                         Optional.empty()),
                 (pid, window, limits) -> List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")),
                 () -> new MacOsControlActionSource() {
-                    public void focus(int pid, int window, String id) { }
-                    public void invoke(int pid, int window, String id) { }
-                    public void setValue(int pid, int window, String id, String value) { }
+                    public void focus(int pid, int window, String id, String axIdentifier) { }
+                    public void invoke(int pid, int window, String id, String axIdentifier) { }
+                    public void setValue(int pid, int window, String id, String axIdentifier, String value) { }
                 });
         var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
         var control = catalog.control(73, 0, descriptor);
@@ -137,7 +137,7 @@ class MacOsControlCatalogTest {
         var catalog = new MacOsControlCatalog(
                 () -> true, MacOsControlCatalogTest::granted,
                 (pid, window, limits) -> List.of(new MacOsControlSnapshot(
-                        "0", Optional.empty(), ControlRole.BUTTON, "Disabled", Optional.empty(),
+                        "0", Optional.of("ax:disabled"), Optional.empty(), ControlRole.BUTTON, "Disabled", Optional.empty(),
                         false, true, false)),
                 () -> { throw new AssertionError("action source must not be created"); });
         var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
@@ -153,7 +153,7 @@ class MacOsControlCatalogTest {
         var catalog = new MacOsControlCatalog(
                 () -> true, MacOsControlCatalogTest::granted,
                 (pid, window, limits) -> List.of(new MacOsControlSnapshot(
-                        "0", Optional.empty(), ControlRole.BUTTON, "Hidden", Optional.empty(),
+                        "0", Optional.of("ax:hidden"), Optional.empty(), ControlRole.BUTTON, "Hidden", Optional.empty(),
                         true, false, false)),
                 () -> { throw new AssertionError("action source must not be created"); });
         var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
@@ -173,9 +173,9 @@ class MacOsControlCatalogTest {
                 () -> true, MacOsControlCatalogTest::granted,
                 (pid, window, limits) -> List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")),
                 () -> new MacOsControlActionSource() {
-                    public void focus(int pid, int window, String id) { calls.add(window); }
-                    public void invoke(int pid, int window, String id) { calls.add(window); }
-                    public void setValue(int pid, int window, String id, String value) { calls.add(window); }
+                    public void focus(int pid, int window, String id, String axIdentifier) { calls.add(window); }
+                    public void invoke(int pid, int window, String id, String axIdentifier) { calls.add(window); }
+                    public void setValue(int pid, int window, String id, String axIdentifier, String value) { calls.add(window); }
                 });
         var descriptor = catalog.listControls(73, 1, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
         var control = catalog.control(73, currentWindow::get, descriptor);
@@ -205,31 +205,62 @@ class MacOsControlCatalogTest {
     }
 
     @Test
-    void semanticControlRejectsAmbiguousRoleAndNameBeforeDispatch() {
-        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
-                snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")));
+    void uniqueAxIdentifiersDisambiguateControlsWithSameRoleAndName() {
+        var calls = new java.util.ArrayList<String>();
         var catalog = new MacOsControlCatalog(
                 () -> true, MacOsControlCatalogTest::granted,
-                (pid, window, limits) -> current.get(),
-                () -> { throw new AssertionError("action source must not be created"); });
+                (pid, window, limits) -> List.of(
+                        snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save"),
+                        snapshot("1", Optional.empty(), ControlRole.BUTTON, "Save")),
+                () -> new MacOsControlActionSource() {
+                    public void focus(int pid, int window, String id, String axIdentifier) { }
+                    public void invoke(int pid, int window, String id, String axIdentifier) { calls.add(axIdentifier); }
+                    public void setValue(int pid, int window, String id, String axIdentifier, String value) { }
+                });
         var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
-        var control = catalog.control(73, 0, descriptor);
-        current.set(List.of(
-                snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save"),
-                snapshot("1", Optional.empty(), ControlRole.BUTTON, "Save")));
+        catalog.control(73, 0, descriptor).invoke();
 
-        assertThatThrownBy(control::invoke)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("ambiguous");
+        assertThat(calls).containsExactly("ax:0");
     }
 
+    @Test
+    void controlsWithoutApplicationAxIdentifierCannotBeActedOn() {
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> List.of(new MacOsControlSnapshot(
+                        "0", Optional.empty(), Optional.empty(), ControlRole.BUTTON, "Save",
+                        Optional.empty(), true, true, false)),
+                () -> { throw new AssertionError("action source must not be created"); });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+
+        assertThatThrownBy(() -> catalog.control(73, 0, descriptor))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("no application-provided AXIdentifier");
+    }
+
+    @Test
+    void duplicateApplicationAxIdentifiersCannotBeActedOn() {
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> List.of(
+                        new MacOsControlSnapshot("0", Optional.of("duplicate"), Optional.empty(),
+                                ControlRole.BUTTON, "Save", Optional.empty(), true, true, false),
+                        new MacOsControlSnapshot("1", Optional.of("duplicate"), Optional.empty(),
+                                ControlRole.BUTTON, "Save", Optional.empty(), true, true, false)),
+                () -> { throw new AssertionError("action source must not be created"); });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+
+        assertThatThrownBy(() -> catalog.control(73, 0, descriptor))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+    }
     private static MacOsControlCatalog catalog(MacOsAccessibilityTreeSource source) {
         return new MacOsControlCatalog(() -> true, MacOsControlCatalogTest::granted, source);
     }
 
     private static MacOsControlSnapshot snapshot(
             String id, Optional<String> parent, ControlRole role, String name) {
-        return new MacOsControlSnapshot(id, parent, role, name, Optional.empty(), true, true, false);
+        return new MacOsControlSnapshot(id, Optional.of("ax:" + id), parent, role, name, Optional.empty(), true, true, false);
     }
 
     private static AccessibilityPermissionReport granted() {
