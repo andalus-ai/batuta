@@ -68,7 +68,7 @@ public final class MacOsWindowCatalog {
                 })
                 .toList();
     }
-}\n
+
     /**
      * Resolves a previously discovered window against a fresh AX snapshot.
      * Only a unique, application-supplied AXIdentifier is accepted for
@@ -93,7 +93,7 @@ public final class MacOsWindowCatalog {
                 .collect(java.util.stream.Collectors.groupingBy(value -> value, java.util.stream.Collectors.counting()));
         for (int index = 0; index < snapshots.size(); index++) {
             MacOsWindowSnapshot snapshot = snapshots.get(index);
-            Optional<String> identifier = snapshot.nativeIdentifier()
+            java.util.Optional<String> identifier = snapshot.nativeIdentifier()
                     .filter(value -> !value.isBlank())
                     .filter(value -> identifierCounts.getOrDefault(value, 0L) == 1L);
             if (identifier.isEmpty()) continue;
@@ -103,5 +103,4 @@ public final class MacOsWindowCatalog {
         throw new IllegalStateException(
                 "The window no longer has a unique Accessibility identifier; rediscover it before acting.");
     }
-
-
+}
