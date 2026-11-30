@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import tech.kayys.batuta.desktop.api.geometry.ScreenRectangle;
 import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionReport;
 import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionStatus;
 
@@ -17,8 +18,9 @@ class MacOsWindowCatalogTest {
                 () -> true,
                 () -> granted(),
                 pid -> List.of(
-                        new MacOsWindowSnapshot("Editor", true, false, Optional.of("window-12")),
-                        new MacOsWindowSnapshot("Inspector", false, true, Optional.empty())));
+                        new MacOsWindowSnapshot("Editor", true, false, Optional.of("window-12"),
+                                Optional.of(new ScreenRectangle(10, 20, 800, 600))),
+                        new MacOsWindowSnapshot("Inspector", false, true, Optional.empty(), Optional.empty())));
 
         var windows = catalog.listWindows(412);
 
@@ -27,6 +29,7 @@ class MacOsWindowCatalogTest {
         assertThat(windows.get(0).title()).isEqualTo("Editor");
         assertThat(windows.get(0).focused()).isTrue();
         assertThat(windows.get(0).minimized()).isFalse();
+        assertThat(windows.get(0).bounds()).contains(new ScreenRectangle(10, 20, 800, 600));
         assertThat(windows.get(1).id().value()).isEqualTo("412:1");
         assertThat(windows.get(1).minimized()).isTrue();
         assertThat(windows.get(1).bounds()).isEmpty();
@@ -64,8 +67,7 @@ class MacOsWindowCatalogTest {
                 () -> { throw new AssertionError("permission check must not run"); },
                 pid -> { throw new AssertionError("AX source must not run"); });
 
-        assertThatThrownBy(() -> catalog.listWindows(0))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> catalog.listWindows(0)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
