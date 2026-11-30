@@ -110,8 +110,8 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Never expose raw AppleScript/native error output by default; translate it into stable, non-sensitive diagnostics.
 - Do not modify TCC databases, automate permission dialogs, or bypass macOS consent.
 - Keep JNA and any native dependencies confined to the macOS provider module.
-- Revalidate a semantic control against a fresh accessibility tree before every action; reject stale paths, changed role/name fingerprints, duplicate identities and controls without a usable semantic identity. Never guess between matching controls.
-- Treat role/name validation as a stale-path guard, not durable native identity; do not authorize pointer/keyboard dispatch from it. Prefer a unique app-provided control identifier when available and validate as close to native dispatch as possible.
+- Revalidate a semantic control against a fresh accessibility tree before every action; require a nonblank, unique app-provided `AXIdentifier` for actionable controls and validate it again on the exact native element immediately before dispatch. Reject missing, changed or duplicated identifiers and stale paths.
+- Treat `AXIdentifier` as application-provided, not a durable native handle or atomic compare-and-act guarantee. Role/name are supporting fingerprints only; never authorize pointer/keyboard dispatch from them.
 - Keep native macOS integration tests separate from generic CI and run them only on macOS.
 - Advertise only capabilities that are actually implemented and permission-available for the active session.
 
