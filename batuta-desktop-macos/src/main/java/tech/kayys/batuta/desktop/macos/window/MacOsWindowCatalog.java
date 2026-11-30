@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import tech.kayys.batuta.desktop.api.geometry.ScreenRectangle;
 import tech.kayys.batuta.desktop.api.id.WindowId;
 import tech.kayys.batuta.desktop.api.window.WindowDescriptor;
 import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionReport;
@@ -60,7 +59,7 @@ public final class MacOsWindowCatalog {
                     return new WindowDescriptor(
                             new WindowId(processIdentifier + ":" + identity),
                             snapshot.title(),
-                            java.util.Optional.<ScreenRectangle>empty(),
+                            snapshot.bounds(),
                             snapshot.focused(),
                             snapshot.minimized());
                 })
