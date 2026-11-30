@@ -42,11 +42,15 @@ trust state before making native AX calls and raises
 access is not granted. It never requests consent or attempts to automate the
 privacy dialog.
 
-Window descriptors expose title, focused/minimized state and a provider-scoped
-snapshot identifier. Bounds remain absent until AX position/size conversion is
-implemented and validated. Window identifiers are explicitly snapshot-scoped;
-callers must not persist them as durable identities across application changes
-or sessions.
+Window descriptors expose title, focused/minimized state, bounds when available,
+and a provider-scoped identifier. The provider reads the application-supplied
+`AXIdentifier` attribute when present and unique within the current window list;
+missing or duplicate values fall back to a list-position identifier. Therefore
+identifiers remain snapshot-scoped and are not durable native identities. They
+must never authorize pointer dispatch by themselves or be persisted across
+application changes/sessions. A future input adapter must retain and revalidate
+the actual Accessibility window reference, failing closed when that reference is
+stale or unavailable.
 
 ## Accessibility control catalog foundation
 
