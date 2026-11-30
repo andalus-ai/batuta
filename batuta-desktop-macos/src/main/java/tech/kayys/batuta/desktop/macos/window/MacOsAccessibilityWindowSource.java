@@ -64,10 +64,12 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
 
     private MacOsWindowSnapshot readWindow(Pointer window, Pointer focusedWindow) {
         String title = readStringAttribute(window, "AXTitle").orElse("");
+        Optional<String> identifier = readStringAttribute(window, "AXIdentifier")
+                .filter(value -> !value.isBlank());
         boolean minimized = readBooleanAttribute(window, "AXMinimized").orElse(false);
         boolean focused = window != null && focusedWindow != null && !Pointer.NULL.equals(focusedWindow)
                 && Pointer.nativeValue(window) == Pointer.nativeValue(focusedWindow);
-        return new MacOsWindowSnapshot(title, focused, minimized, Optional.empty(), readBounds(window));
+        return new MacOsWindowSnapshot(title, focused, minimized, identifier, readBounds(window));
     }
 
     private Optional<tech.kayys.batuta.desktop.api.geometry.ScreenRectangle> readBounds(Pointer window) {
