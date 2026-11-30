@@ -164,11 +164,14 @@ public final class MacOsControlCatalog {
     }
 
     private static MacOsControlSnapshot findByPath(List<MacOsControlSnapshot> snapshots, String nativeIdentifier) {
-        return snapshots.stream()
+        List<MacOsControlSnapshot> matches = snapshots.stream()
                 .filter(snapshot -> nativeIdentifier.equals(snapshot.nativeIdentifier()))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "The control snapshot is stale; rediscover controls before acting."));
+                .toList();
+        if (matches.size() != 1) {
+            throw new IllegalStateException(
+                    "The control path is missing or ambiguous in the current accessibility tree; rediscover controls.");
+        }
+        return matches.getFirst();
     }
 
     private static void verifyDescriptorIdentity(
