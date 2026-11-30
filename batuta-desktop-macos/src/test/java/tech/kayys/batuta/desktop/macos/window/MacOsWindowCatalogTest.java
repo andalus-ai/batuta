@@ -36,6 +36,23 @@ class MacOsWindowCatalogTest {
     }
 
     @Test
+    void fallsBackToSnapshotPositionsWhenNativeIdentifiersAreDuplicated() {
+        var catalog = new MacOsWindowCatalog(
+                () -> true,
+                () -> granted(),
+                pid -> List.of(
+                        new MacOsWindowSnapshot("One", false, false, Optional.of("duplicate"),
+                                Optional.of(new ScreenRectangle(0, 0, 400, 300))),
+                        new MacOsWindowSnapshot("Two", false, false, Optional.of("duplicate"),
+                                Optional.of(new ScreenRectangle(500, 0, 400, 300)))));
+
+        var windows = catalog.listWindows(412);
+
+        assertThat(windows).extracting(window -> window.id().value())
+                .containsExactly("412:0", "412:1");
+    }
+
+    @Test
     void refusesToQueryWindowsWhenAccessibilityIsDenied() {
         var catalog = new MacOsWindowCatalog(
                 () -> true,
