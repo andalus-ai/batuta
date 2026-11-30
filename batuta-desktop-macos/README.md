@@ -103,3 +103,28 @@ injected-source contract test, but still needs live macOS validation.
 7. Screenshot evidence as a policy-controlled fallback.
 
 Native integration tests must run on macOS and remain separate from generic CI.
+
+
+## Provider and desktop-session integration
+
+`MacOsDesktopProvider` registers as provider ID `macos` and exposes the
+existing `DesktopProvider` / `DesktopSession` contracts. Sessions connect
+running-application discovery to per-application windows, bounded accessibility
+trees and semantic `DesktopControl` handles. The declared capabilities are
+limited to application discovery, window discovery, accessibility trees,
+semantic control actions and textual control values. Keyboard, pointer,
+screenshots, clipboard, launch and activation are not advertised or silently
+emulated.
+
+Opening a session requires a non-empty `DesktopSessionOptions.allowedApplicationIds`
+allowlist. Entries may be an exact running-instance ID (for example
+`com.example.editor:412`) or a bundle identifier (for example
+`com.example.editor`) to allow matching instances. Process-fallback identities
+must be listed exactly; the generic value `process` never grants access to all
+fallback processes. An empty allowlist denies access rather than exposing every
+running application.
+
+Window/control operations continue to perform their own Accessibility trust
+checks. This session adapter does not imply that Automation permission is
+granted, and it does not add launch, activation, screenshot or input behavior.
+Native session behavior still requires live macOS host validation.
