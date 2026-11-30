@@ -108,7 +108,7 @@ final class MacOsDesktopSession implements DesktopSession {
         };
     }
 
-    private DesktopWindow window(int pid, int index, WindowDescriptor descriptor) {
+    private DesktopWindow window(int pid, WindowDescriptor descriptor) {
         return new DesktopWindow() {
             @Override public WindowDescriptor descriptor() { ensureOpen(); return descriptor; }
 
@@ -126,7 +126,7 @@ final class MacOsDesktopSession implements DesktopSession {
                 return controls().stream()
                         .filter(candidate -> candidate.id().equals(controlId))
                         .findFirst()
-                        .map(candidate -> MacOsDesktopSession.this.controls.control(pid, index, candidate));
+                        .map(candidate -> MacOsDesktopSession.this.controls.control(\n                                pid, () -> resolveWindowIndex(pid, descriptor), candidate));
             }
 
             @Override public Optional<DesktopEvidence> screenshot() { ensureOpen(); return Optional.empty(); }
@@ -136,6 +136,11 @@ final class MacOsDesktopSession implements DesktopSession {
                 throw new UnsupportedOperationException("Window activation is not advertised by this provider.");
             }
         };
+    }
+
+    private int resolveWindowIndex(int pid, WindowDescriptor descriptor) {
+        ensureOpen();
+        return windows.resolveWindowIndex(pid, descriptor);
     }
 
     static boolean isAllowedApplication(ApplicationId id, java.util.Set<String> allowlist) {
