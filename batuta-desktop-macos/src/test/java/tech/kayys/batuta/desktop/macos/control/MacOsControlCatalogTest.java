@@ -164,6 +164,28 @@ class MacOsControlCatalogTest {
                 .hasMessageContaining("not visible");
     }
 
+
+    @Test
+    void semanticControlUsesFreshWindowIndexForEachAction() {
+        var currentWindow = new java.util.concurrent.atomic.AtomicInteger(1);
+        var calls = new java.util.ArrayList<Integer>();
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")),
+                () -> new MacOsControlActionSource() {
+                    public void focus(int pid, int window, String id) { calls.add(window); }
+                    public void invoke(int pid, int window, String id) { calls.add(window); }
+                    public void setValue(int pid, int window, String id, String value) { calls.add(window); }
+                });
+        var descriptor = catalog.listControls(73, 1, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, currentWindow::get, descriptor);
+        currentWindow.set(4);
+
+        control.invoke();
+
+        assertThat(calls).containsExactly(4);
+    }
+
     private static MacOsControlCatalog catalog(MacOsAccessibilityTreeSource source) {
         return new MacOsControlCatalog(() -> true, MacOsControlCatalogTest::granted, source);
     }
