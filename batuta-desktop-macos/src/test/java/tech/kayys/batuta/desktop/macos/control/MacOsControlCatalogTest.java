@@ -205,6 +205,25 @@ class MacOsControlCatalogTest {
     }
 
     @Test
+    void semanticControlRejectsChangedAxIdentifierEvenWhenPathRoleAndNameRemain() {
+        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
+                snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")));
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted,
+                (pid, window, limits) -> current.get(),
+                () -> { throw new AssertionError("action source must not be created"); });
+        var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        var control = catalog.control(73, 0, descriptor);
+        current.set(List.of(new MacOsControlSnapshot(
+                "0", Optional.of("ax:replacement"), Optional.empty(), ControlRole.BUTTON, "Save",
+                Optional.empty(), true, true, false)));
+
+        assertThatThrownBy(control::invoke)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("identifier changed");
+    }
+
+    @Test
     void uniqueAxIdentifiersDisambiguateControlsWithSameRoleAndName() {
         var calls = new java.util.ArrayList<String>();
         var catalog = new MacOsControlCatalog(
