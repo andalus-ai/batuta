@@ -48,9 +48,15 @@ and a provider-scoped identifier. The provider reads the application-supplied
 missing or duplicate values fall back to a list-position identifier. Therefore
 identifiers remain snapshot-scoped and are not durable native identities. They
 must never authorize pointer dispatch by themselves or be persisted across
-application changes/sessions. A future input adapter must retain and revalidate
-the actual Accessibility window reference, failing closed when that reference is
-stale or unavailable.
+application changes/sessions. The session adapter now resolves an existing
+window descriptor against a fresh AX window list before reading its controls or
+performing a semantic control action. It accepts only a unique, nonblank
+application-supplied AXIdentifier for this resolution; windows that only have a
+positional fallback remain discoverable but fail closed for subsequent operations.
+This prevents a reordered window list from silently redirecting an old window
+handle to a different window. It does not turn AXIdentifier into a durable native
+handle. A future input adapter must retain and revalidate the actual Accessibility
+window reference, failing closed when that reference is stale or unavailable.
 
 ## Accessibility control catalog foundation
 
@@ -87,8 +93,12 @@ implements the existing provider-neutral `DesktopControl` contract: `focus`,
 control identifiers produced for the same process/window snapshot. It checks
 Accessibility trust again before each action and refuses disabled controls.
 
-The action adapter resolves the snapshot's child-index path afresh for every
-operation, so native AX handles are never retained by the public control object.
+The session re-resolves the parent window's unique AXIdentifier against the
+latest window list before each tree read and each semantic action. The action
+adapter resolves the snapshot's child-index path afresh for every operation, so
+native AX handles are never retained by the public control object. Child-path
+identity still depends on the current accessibility hierarchy; stronger
+element-level identity validation remains a separate safety requirement.
 A stale window or child path fails explicitly and callers must rediscover the
 window and controls. Unsupported AX operations surface as provider errors; there
 is no implicit keyboard or pointer fallback. Providers must advertise the
