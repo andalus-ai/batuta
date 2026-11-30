@@ -9,6 +9,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import tech.kayys.batuta.desktop.api.control.ControlDescriptor;
+import tech.kayys.batuta.desktop.api.control.ControlRole;
 import tech.kayys.batuta.desktop.api.control.DesktopControl;
 import tech.kayys.batuta.desktop.api.id.ControlId;
 import tech.kayys.batuta.desktop.macos.diagnostics.AccessibilityPermissionReport;
@@ -85,17 +86,17 @@ public final class MacOsControlCatalog {
 
     /**
      * Creates a semantic handle for a descriptor from this provider's latest tree
-     * snapshot. Each action rechecks platform and Accessibility permission and
-     * resolves the native element again; native handles are never retained.
+     * snapshot. Each action re-reads the tree and validates the target's role and
+     * accessible name before dispatch. Native handles are never retained.
      */
     public DesktopControl control(int processIdentifier, int windowIndex, ControlDescriptor descriptor) {
         return control(processIdentifier, () -> windowIndex, descriptor);
     }
 
     /**
-     * Creates a semantic handle whose window index is resolved from the latest
-     * provider snapshot for every operation. The supplier must fail closed when
-     * the original window cannot be uniquely identified.
+     * Creates a semantic handle whose parent window index is resolved from the
+     * latest provider snapshot for every operation. The supplier must fail closed
+     * when the original window cannot be uniquely identified.
      */
     public DesktopControl control(
             int processIdentifier, IntSupplier currentWindowIndex, ControlDescriptor descriptor) {
@@ -109,6 +110,11 @@ public final class MacOsControlCatalog {
             throw new IllegalArgumentException("Control descriptor does not belong to this application/window snapshot.");
         }
         String nativeIdentifier = requireIdentifier(id.substring(prefix.length()));
+        MacOsControlSnapshot original = findByPath(
+                source.readTree(processIdentifier, initialWindowIndex, MacOsAccessibilityTreeLimits.DEFAULT),
+                nativeIdentifier);
+        verifyDescriptorIdentity(original, descriptor);
+
         return new DesktopControl() {
             @Override
             public ControlDescriptor descriptor() {
@@ -117,31 +123,38 @@ public final class MacOsControlCatalog {
 
             @Override
             public void invoke() {
-                requireActionable();
-                actions().invoke(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier);
+                ActionTarget target = resolveActionTarget();
+                actions().invoke(processIdentifier, target.windowIndex(), target.nativeIdentifier());
             }
 
             @Override
             public void focus() {
-                requireActionable();
-                actions().focus(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier);
+                ActionTarget target = resolveActionTarget();
+                actions().focus(processIdentifier, target.windowIndex(), target.nativeIdentifier());
             }
 
             @Override
             public void setValue(String value) {
-                requireActionable();
                 Objects.requireNonNull(value, "value");
-                actions().setValue(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier, value);
+                ActionTarget target = resolveActionTarget();
+                actions().setValue(processIdentifier, target.windowIndex(), target.nativeIdentifier(), value);
             }
 
-            private void requireActionable() {
-                requireAccess(processIdentifier, currentWindowIndex.getAsInt());
-                if (!descriptor.enabled()) {
+            private ActionTarget resolveActionTarget() {
+                int windowIndex = currentWindowIndex.getAsInt();
+                requireAccess(processIdentifier, windowIndex);
+                List<MacOsControlSnapshot> currentTree =
+                        source.readTree(processIdentifier, windowIndex, MacOsAccessibilityTreeLimits.DEFAULT);
+                MacOsControlSnapshot current = findByPath(currentTree, nativeIdentifier);
+                verifyDescriptorIdentity(current, descriptor);
+                requireUniqueIdentity(currentTree, current);
+                if (!current.enabled()) {
                     throw new IllegalStateException("The accessibility control is disabled.");
                 }
-                if (!descriptor.visible()) {
+                if (!current.visible()) {
                     throw new IllegalStateException("The accessibility control is not visible.");
                 }
+                return new ActionTarget(windowIndex, current.nativeIdentifier());
             }
 
             private MacOsControlActionSource actions() {
@@ -150,6 +163,40 @@ public final class MacOsControlCatalog {
         };
     }
 
+    private static MacOsControlSnapshot findByPath(List<MacOsControlSnapshot> snapshots, String nativeIdentifier) {
+        List<MacOsControlSnapshot> matches = snapshots.stream()
+                .filter(snapshot -> nativeIdentifier.equals(snapshot.nativeIdentifier()))
+                .toList();
+        if (matches.size() != 1) {
+            throw new IllegalStateException(
+                    "The control path is missing or ambiguous in the current accessibility tree; rediscover controls.");
+        }
+        return matches.getFirst();
+    }
+
+    private static void verifyDescriptorIdentity(
+            MacOsControlSnapshot current, ControlDescriptor descriptor) {
+        if (current.role() != descriptor.role() || !current.name().equals(descriptor.name())) {
+            throw new IllegalStateException(
+                    "The accessibility element at this path changed identity; rediscover controls before acting.");
+        }
+        if (current.role() == ControlRole.UNKNOWN || current.name().isBlank()) {
+            throw new IllegalStateException(
+                    "The control has no sufficiently specific semantic identity for a safe action.");
+        }
+    }
+
+    private static void requireUniqueIdentity(
+            List<MacOsControlSnapshot> snapshots, MacOsControlSnapshot target) {
+        long matches = snapshots.stream()
+                .filter(candidate -> candidate.role() == target.role())
+                .filter(candidate -> candidate.name().equals(target.name()))
+                .count();
+        if (matches != 1) {
+            throw new IllegalStateException(
+                    "The control identity is ambiguous in the current accessibility tree; rediscover controls.");
+        }
+    }
 
     private void requireAccess(int processIdentifier, int windowIndex) {
         if (processIdentifier <= 0) throw new IllegalArgumentException("processIdentifier must be positive");
@@ -173,4 +220,6 @@ public final class MacOsControlCatalog {
         }
         return value;
     }
+
+    private record ActionTarget(int windowIndex, String nativeIdentifier) { }
 }

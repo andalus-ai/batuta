@@ -94,17 +94,24 @@ control identifiers produced for the same process/window snapshot. It checks
 Accessibility trust again before each action and refuses disabled controls.
 
 The session re-resolves the parent window's unique AXIdentifier against the
-latest window list before each tree read and each semantic action. The action
-adapter resolves the snapshot's child-index path afresh for every operation, so
-native AX handles are never retained by the public control object. Child-path
-identity still depends on the current accessibility hierarchy; stronger
-element-level identity validation remains a separate safety requirement.
-A stale window or child path fails explicitly and callers must rediscover the
-window and controls. Unsupported AX operations surface as provider errors; there
-is no implicit keyboard or pointer fallback. Providers must advertise the
-corresponding semantic-control and control-value features before exposing these
-operations through a desktop session. The native adapter is covered by an
-injected-source contract test, but still needs live macOS validation.
+latest window list before each tree read and each semantic action. Before dispatch,
+the control catalog reads a fresh bounded accessibility tree and validates that
+the original child path still has the same semantic role and accessible name.
+It rejects unknown/unnamed targets and duplicate role/name pairs rather than
+guessing which identical control the caller intended. Enabled and visible state
+are also checked from the fresh snapshot, not only from the original descriptor.
+Native AX handles are never retained by the public control object.
+
+This is a fail-closed stale-path guard, not a durable element identity: role and
+name can still be reused by an application, and the tree read and native action
+are separate Accessibility calls. A future hardening step should prefer a unique
+application-provided control AXIdentifier and validate it in the action adapter
+as close as possible to dispatch. A stale or ambiguous control fails explicitly
+and callers must rediscover controls. Unsupported AX operations surface as
+provider errors; there is no implicit keyboard or pointer fallback. Providers
+must advertise the corresponding semantic-control and control-value features
+before exposing these operations through a desktop session. The native adapter
+is covered by injected-source tests, but still needs live macOS validation.
 
 ## Planned implementation sequence
 
