@@ -59,7 +59,7 @@ final class MacOsDesktopSession implements DesktopSession {
     public List<DesktopApplication> applications() {
         ensureOpen();
         return applications.listRunningApplications().stream()
-                .filter(app -> options.allowedApplicationIds().contains(app.id().value()))
+                .filter(app -> isAllowedApplication(app.id(), options.allowedApplicationIds()))
                 .map(this::application)
                 .map(DesktopApplication.class::cast)
                 .toList();
@@ -136,6 +136,15 @@ final class MacOsDesktopSession implements DesktopSession {
                 throw new UnsupportedOperationException("Window activation is not advertised by this provider.");
             }
         };
+    }
+
+    static boolean isAllowedApplication(ApplicationId id, java.util.Set<String> allowlist) {
+        String value = id.value();
+        if (allowlist.contains(value)) return true;
+        int separator = value.lastIndexOf(':');
+        if (separator <= 0) return false;
+        String bundleIdentifier = value.substring(0, separator);
+        return !bundleIdentifier.equals("process") && allowlist.contains(bundleIdentifier);
     }
 
     private static int processIdentifier(ApplicationId id) {
