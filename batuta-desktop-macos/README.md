@@ -94,24 +94,27 @@ control identifiers produced for the same process/window snapshot. It checks
 Accessibility trust again before each action and refuses disabled controls.
 
 The session re-resolves the parent window's unique AXIdentifier against the
-latest window list before each tree read and each semantic action. Before dispatch,
-the control catalog reads a fresh bounded accessibility tree and validates that
-the original child path still has the same semantic role and accessible name.
-It rejects unknown/unnamed targets and duplicate role/name pairs rather than
-guessing which identical control the caller intended. Enabled and visible state
-are also checked from the fresh snapshot, not only from the original descriptor.
-Native AX handles are never retained by the public control object.
+latest window list before each tree read and each semantic action. The bounded
+tree walker also captures each element's application-provided AXIdentifier when
+available. A semantic control handle can be created only when its target has a
+nonblank AXIdentifier that is unique within the current window tree; controls
+without one, or with a duplicated value, remain discoverable but are not actionable.
 
-This is a fail-closed stale-path guard, not a durable element identity: role and
-name can still be reused by an application, and the tree read and native action
-are separate Accessibility calls. A future hardening step should prefer a unique
-application-provided control AXIdentifier and validate it in the action adapter
-as close as possible to dispatch. A stale or ambiguous control fails explicitly
-and callers must rediscover controls. Unsupported AX operations surface as
-provider errors; there is no implicit keyboard or pointer fallback. Providers
-must advertise the corresponding semantic-control and control-value features
-before exposing these operations through a desktop session. The native adapter
-is covered by injected-source tests, but still needs live macOS validation.
+Before dispatch, the catalog reads a fresh bounded tree and checks the original
+child path, semantic role/name and unique AXIdentifier. The native action adapter
+then resolves the child path again and reads AXIdentifier from that exact
+AXUIElement immediately before performing focus, press or value assignment. It
+refuses a missing or changed identifier. This lets applications expose distinct
+controls with the same role and accessible name without relying on those labels
+as unique identity. Native AX handles are never retained by public control objects.
+
+AXIdentifier remains an application-provided identifier, not a guaranteed durable
+native handle. Applications may change or reuse it, and the Accessibility API
+does not provide an atomic compare-and-act operation. The provider therefore
+revalidates it at the action boundary and fails closed on missing, changed or
+ambiguous values. Unsupported AX operations surface as provider errors; there is
+no implicit keyboard or pointer fallback. Native behavior still requires live
+macOS validation.
 
 ## Planned implementation sequence
 
