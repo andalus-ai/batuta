@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import tech.kayys.batuta.desktop.api.control.ControlDescriptor;
 import tech.kayys.batuta.desktop.api.control.DesktopControl;
@@ -88,9 +89,21 @@ public final class MacOsControlCatalog {
      * resolves the native element again; native handles are never retained.
      */
     public DesktopControl control(int processIdentifier, int windowIndex, ControlDescriptor descriptor) {
+        return control(processIdentifier, () -> windowIndex, descriptor);
+    }
+
+    /**
+     * Creates a semantic handle whose window index is resolved from the latest
+     * provider snapshot for every operation. The supplier must fail closed when
+     * the original window cannot be uniquely identified.
+     */
+    public DesktopControl control(
+            int processIdentifier, IntSupplier currentWindowIndex, ControlDescriptor descriptor) {
         Objects.requireNonNull(descriptor, "descriptor");
-        requireAccess(processIdentifier, windowIndex);
-        String prefix = "pid:" + processIdentifier + ":window:" + windowIndex + ":node:";
+        Objects.requireNonNull(currentWindowIndex, "currentWindowIndex");
+        int initialWindowIndex = currentWindowIndex.getAsInt();
+        requireAccess(processIdentifier, initialWindowIndex);
+        String prefix = "pid:" + processIdentifier + ":window:" + initialWindowIndex + ":node:";
         String id = descriptor.id().value();
         if (!id.startsWith(prefix)) {
             throw new IllegalArgumentException("Control descriptor does not belong to this application/window snapshot.");
@@ -105,24 +118,24 @@ public final class MacOsControlCatalog {
             @Override
             public void invoke() {
                 requireActionable();
-                actions().invoke(processIdentifier, windowIndex, nativeIdentifier);
+                actions().invoke(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier);
             }
 
             @Override
             public void focus() {
                 requireActionable();
-                actions().focus(processIdentifier, windowIndex, nativeIdentifier);
+                actions().focus(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier);
             }
 
             @Override
             public void setValue(String value) {
                 requireActionable();
                 Objects.requireNonNull(value, "value");
-                actions().setValue(processIdentifier, windowIndex, nativeIdentifier, value);
+                actions().setValue(processIdentifier, currentWindowIndex.getAsInt(), nativeIdentifier, value);
             }
 
             private void requireActionable() {
-                requireAccess(processIdentifier, windowIndex);
+                requireAccess(processIdentifier, currentWindowIndex.getAsInt());
                 if (!descriptor.enabled()) {
                     throw new IllegalStateException("The accessibility control is disabled.");
                 }
@@ -136,6 +149,7 @@ public final class MacOsControlCatalog {
             }
         };
     }
+
 
     private void requireAccess(int processIdentifier, int windowIndex) {
         if (processIdentifier <= 0) throw new IllegalArgumentException("processIdentifier must be positive");

@@ -68,4 +68,39 @@ public final class MacOsWindowCatalog {
                 })
                 .toList();
     }
+
+    /**
+     * Resolves a previously discovered window against a fresh AX snapshot.
+     * Only a unique, application-supplied AXIdentifier is accepted for
+     * operations; positional fallback IDs are descriptive, not authority.
+     */
+    public int resolveWindowIndex(int processIdentifier, WindowDescriptor descriptor) {
+        Objects.requireNonNull(descriptor, "descriptor");
+        if (processIdentifier <= 0) {
+            throw new IllegalArgumentException("processIdentifier must be positive");
+        }
+        if (!macOs.getAsBoolean()) {
+            throw new UnsupportedOperationException("Window discovery is available only on macOS.");
+        }
+        AccessibilityPermissionReport report = permissionCheck.get();
+        if (report.status() != AccessibilityPermissionStatus.GRANTED) {
+            throw new MacOsAccessibilityAccessException(report);
+        }
+
+        List<MacOsWindowSnapshot> snapshots = source.listWindows(processIdentifier);
+        java.util.Map<String, Long> identifierCounts = snapshots.stream()
+                .flatMap(snapshot -> snapshot.nativeIdentifier().stream())
+                .collect(java.util.stream.Collectors.groupingBy(value -> value, java.util.stream.Collectors.counting()));
+        for (int index = 0; index < snapshots.size(); index++) {
+            MacOsWindowSnapshot snapshot = snapshots.get(index);
+            java.util.Optional<String> identifier = snapshot.nativeIdentifier()
+                    .filter(value -> !value.isBlank())
+                    .filter(value -> identifierCounts.getOrDefault(value, 0L) == 1L);
+            if (identifier.isEmpty()) continue;
+            WindowId currentId = new WindowId(processIdentifier + ":" + identifier.get());
+            if (currentId.equals(descriptor.id())) return index;
+        }
+        throw new IllegalStateException(
+                "The window no longer has a unique Accessibility identifier; rediscover it before acting.");
+    }
 }
