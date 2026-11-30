@@ -50,11 +50,14 @@ public final class MacOsWindowCatalog {
         }
 
         List<MacOsWindowSnapshot> snapshots = source.listWindows(processIdentifier);
+        java.util.Map<String, Long> identifierCounts = snapshots.stream()
+                .flatMap(snapshot -> snapshot.nativeIdentifier().stream())
+                .collect(java.util.stream.Collectors.groupingBy(value -> value, java.util.stream.Collectors.counting()));
         return java.util.stream.IntStream.range(0, snapshots.size())
                 .mapToObj(index -> {
                     MacOsWindowSnapshot snapshot = snapshots.get(index);
                     String identity = snapshot.nativeIdentifier()
-                            .filter(value -> !value.isBlank())
+                            .filter(value -> identifierCounts.getOrDefault(value, 0L) == 1L)
                             .orElse(Integer.toString(index));
                     return new WindowDescriptor(
                             new WindowId(processIdentifier + ":" + identity),
