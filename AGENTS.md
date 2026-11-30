@@ -120,3 +120,14 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Do not assert undocumented provider internals or require identical UI behavior across operating systems.
 - Test fixtures must be deterministic, minimal and explicitly scoped; do not turn the testkit into a fake operating system.
 - The testkit is a test dependency. Never make production API or runtime modules depend on it.
+
+
+## Window-scoped pointer input
+
+- Prefer semantic accessibility actions over coordinate input.
+- Pointer operations must be scoped to a selected `DesktopWindow`; do not use the session-global `PointerInput` as a substitute for target scoping.
+- Use `WindowPoint` logical coordinates relative to the selected window. Do not mix screen coordinates and window-local coordinates.
+- A provider implementing `WindowPointerInput` must re-resolve the window, verify application allowlisting, obtain fresh bounds, reject minimized/stale windows, and validate the point immediately before dispatch.
+- Never clamp or redirect out-of-bounds coordinates. Missing or invalid bounds mean pointer dispatch is unavailable.
+- Keep keyboard delivery separate: it requires its own confirmed-focus and target policy.
+- Do not advertise pointer capability until the provider enforces these checks and has platform-specific permission diagnostics.
