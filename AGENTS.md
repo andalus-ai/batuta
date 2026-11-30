@@ -110,6 +110,8 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Never expose raw AppleScript/native error output by default; translate it into stable, non-sensitive diagnostics.
 - Do not modify TCC databases, automate permission dialogs, or bypass macOS consent.
 - Keep JNA and any native dependencies confined to the macOS provider module.
+- Revalidate a semantic control against a fresh accessibility tree before every action; reject stale paths, changed role/name fingerprints, duplicate identities and controls without a usable semantic identity. Never guess between matching controls.
+- Treat role/name validation as a stale-path guard, not durable native identity; do not authorize pointer/keyboard dispatch from it. Prefer a unique app-provided control identifier when available and validate as close to native dispatch as possible.
 - Keep native macOS integration tests separate from generic CI and run them only on macOS.
 - Advertise only capabilities that are actually implemented and permission-available for the active session.
 
@@ -120,3 +122,14 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Do not assert undocumented provider internals or require identical UI behavior across operating systems.
 - Test fixtures must be deterministic, minimal and explicitly scoped; do not turn the testkit into a fake operating system.
 - The testkit is a test dependency. Never make production API or runtime modules depend on it.
+
+
+## Window-scoped pointer input
+
+- Prefer semantic accessibility actions over coordinate input.
+- Pointer operations must be scoped to a selected `DesktopWindow`; do not use the session-global `PointerInput` as a substitute for target scoping.
+- Use `WindowPoint` logical coordinates relative to the selected window. Do not mix screen coordinates and window-local coordinates.
+- A provider implementing `WindowPointerInput` must re-resolve the window, verify application allowlisting, obtain fresh bounds, reject minimized/stale windows, and validate the point immediately before dispatch.
+- Never clamp or redirect out-of-bounds coordinates. Missing or invalid bounds mean pointer dispatch is unavailable.
+- Keep keyboard delivery separate: it requires its own confirmed-focus and target policy.
+- Do not advertise pointer capability until the provider enforces these checks and has platform-specific permission diagnostics.
