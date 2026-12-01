@@ -102,6 +102,17 @@ class MacOsAccessibilityControlActionSourceTest {
         assertThat(nativeApi.performedAction).isFalse();
     }
 
+    @Test
+    void rejectsWindowWithoutApplicationIdentifierBeforeDispatch() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(java.util.List.of(""));
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
     private static MacOsAccessibilityControlActionSource source(FakeNative nativeApi) {
         return new MacOsAccessibilityControlActionSource(nativeApi, nativeApi);
     }
