@@ -114,7 +114,7 @@ does not provide an atomic compare-and-act operation. The provider therefore
 revalidates it at the action boundary and fails closed on missing, changed or
 ambiguous values. Unsupported AX operations surface as provider errors; there is
 no implicit keyboard or pointer fallback. Native behavior still requires live
-macOS validation.
+macOS validation. Generic CI includes injected CoreFoundation/Accessibility API fakes for the action adapter, covering successful resolution, changed or missing AXIdentifier rejection, and invalid-path rejection before native dispatch. These tests verify the adapter's control flow and resource boundary; they do not replace live macOS validation.
 
 ## Planned implementation sequence
 
