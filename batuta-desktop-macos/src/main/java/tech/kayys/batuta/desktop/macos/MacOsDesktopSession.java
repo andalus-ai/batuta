@@ -150,7 +150,7 @@ final class MacOsDesktopSession implements DesktopSession {
 
     private int currentProcessIdentifier(ApplicationDescriptor descriptor) {
         ensureOpen();
-        return applications.resolveRunningApplication(descriptor).processIdentifier();
+        return applications.resolveProcessIdentifier(descriptor);
     }
 
     private int resolveWindowIndex(int pid, WindowDescriptor descriptor) {
