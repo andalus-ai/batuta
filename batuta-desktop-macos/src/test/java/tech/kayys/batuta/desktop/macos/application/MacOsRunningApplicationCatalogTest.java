@@ -49,10 +49,9 @@ class MacOsRunningApplicationCatalogTest {
                         Optional.of("/Applications/Editor.app/Contents/MacOS/Editor"))));
         var descriptor = catalog.listRunningApplications().getFirst();
 
-        var current = catalog.resolveRunningApplication(descriptor);
+        var current = catalog.resolveProcessIdentifier(descriptor);
 
-        assertThat(current.processIdentifier()).isEqualTo(412);
-        assertThat(current.bundleIdentifier()).contains("com.example.editor");
+        assertThat(current).isEqualTo(412);
     }
 
     @Test
@@ -65,7 +64,7 @@ class MacOsRunningApplicationCatalogTest {
                 new tech.kayys.batuta.desktop.api.id.ApplicationId("com.example.editor:412"),
                 "Example Editor", Optional.empty());
 
-        assertThatThrownBy(() -> catalog.resolveRunningApplication(original))
+        assertThatThrownBy(() -> catalog.resolveProcessIdentifier(original))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("different application");
     }
