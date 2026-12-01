@@ -73,7 +73,7 @@ class MacOsAccessibilityControlActionSourceTest {
         FakeNative nativeApi = new FakeNative("save-button");
         var source = source(nativeApi);
 
-        assertThatThrownBy(() -> source.invoke(42, 0, "window.0", "save-button"))
+        assertThatThrownBy(() -> source.invoke(42, 0, "window-42", "window.0", "save-button"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("tree path");
 
@@ -87,7 +87,7 @@ class MacOsAccessibilityControlActionSourceTest {
 
         source(nativeApi).invoke(42, 0, "window-42", "0.0", "save-button");
 
-        assertThat(nativeApi.controlParent).isEqualTo(OTHER_WINDOW);
+        assertThat(nativeApi.controlParent).isEqualTo(WINDOW);
         assertThat(nativeApi.performedAction).isTrue();
     }
 
@@ -212,10 +212,13 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public Pointer CFArrayGetValueAtIndex(Pointer array, long index) {
-            if (index != 0) return Pointer.NULL;
             long address = address(array);
-            if (address == WINDOWS) return pointer(windowIdentifiers.get((int) index).equals("window-42")
-                    ? WINDOW : OTHER_WINDOW);
+            if (address == WINDOWS) {
+                if (index < 0 || index >= windowIdentifiers.size()) return Pointer.NULL;
+                return pointer(windowIdentifiers.get((int) index).equals("window-42")
+                        ? WINDOW : OTHER_WINDOW);
+            }
+            if (index != 0) return Pointer.NULL;
             if (address == CHILDREN) return pointer(CONTROL);
             return Pointer.NULL;
         }
