@@ -6,6 +6,7 @@ import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Resolves snapshot-scoped tree paths afresh for each operation; native handles never escape. */
 final class MacOsAccessibilityControlActionSource implements MacOsControlActionSource {
@@ -108,13 +109,9 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
                 for (long index = 0; index < count; index++) {
                     Pointer candidate = cf.CFArrayGetValueAtIndex(windows, index);
                     requirePointer(candidate, "macOS returned an invalid window reference.");
-                    String candidateIdentifier;
-                    try {
-                        candidateIdentifier = readStringAttribute(candidate, "AXIdentifier");
-                    } catch (IllegalStateException missingOrInvalid) {
-                        continue;
-                    }
-                    if (expectedWindowAccessibilityIdentifier.equals(candidateIdentifier)) {
+                    Optional<String> candidateIdentifier =
+                            readOptionalStringAttribute(candidate, "AXIdentifier");
+                    if (candidateIdentifier.filter(expectedWindowAccessibilityIdentifier::equals).isPresent()) {
                         matches++;
                         if (matches == 1) {
                             current = candidate;
@@ -163,6 +160,33 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         } finally {
             release(current);
             release(application);
+        }
+    }
+
+    private Optional<String> readOptionalStringAttribute(Pointer element, String name) {
+        Pointer key = string(name);
+        try {
+            PointerByReference result = new PointerByReference();
+            int status = ax.AXUIElementCopyAttributeValue(element, key, result);
+            if (status == -25212) return Optional.empty();
+            requireSuccess(status, "read " + name);
+            Pointer value = result.getValue();
+            requirePointer(value, "macOS returned no value for Accessibility attribute " + name + ".");
+            try {
+                if (cf.CFGetTypeID(value) != cf.CFStringGetTypeID()) return Optional.empty();
+                byte[] buffer = new byte[16_384];
+                if (cf.CFStringGetCString(value, buffer, buffer.length, UTF8_ENCODING) == 0) {
+                    return Optional.empty();
+                }
+                int length = 0;
+                while (length < buffer.length && buffer[length] != 0) length++;
+                String decoded = new String(buffer, 0, length, StandardCharsets.UTF_8);
+                return decoded.isBlank() ? Optional.empty() : Optional.of(decoded);
+            } finally {
+                release(value);
+            }
+        } finally {
+            release(key);
         }
     }
 
