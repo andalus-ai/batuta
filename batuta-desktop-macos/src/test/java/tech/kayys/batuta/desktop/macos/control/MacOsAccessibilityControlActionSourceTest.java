@@ -1,0 +1,220 @@
+package tech.kayys.batuta.desktop.macos.control;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.sun.jna.Pointer;
+import com.sun.jna.ptr.PointerByReference;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** Exercises the native action boundary with deterministic CoreFoundation/AX fakes. */
+class MacOsAccessibilityControlActionSourceTest {
+    private static final long APPLICATION = 1;
+    private static final long WINDOWS = 2;
+    private static final long WINDOW = 3;
+    private static final long CHILDREN = 4;
+    private static final long CONTROL = 5;
+
+    @Test
+    void dispatchesOnlyAfterTheExactResolvedElementMatchesExpectedIdentifier() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        var source = source(nativeApi);
+
+        source.invoke(42, 0, "0.0", "save-button");
+
+        assertThat(nativeApi.performedAction).isTrue();
+        assertThat(nativeApi.actionTarget).isEqualTo(CONTROL);
+        assertThat(nativeApi.performedActionName).isEqualTo("AXPress");
+    }
+
+    @Test
+    void focusAndValueAssignmentUseTheSameValidatedElementBoundary() {
+        FakeNative nativeApi = new FakeNative("search-field");
+        var source = source(nativeApi);
+
+        source.focus(42, 0, "0.0", "search-field");
+        source.setValue(42, 0, "0.0", "search-field", "Batuta");
+
+        assertThat(nativeApi.attributeTargets).containsExactly(CONTROL, CONTROL);
+        assertThat(nativeApi.attributeNames).containsExactly("AXFocused", "AXValue");
+        assertThat(nativeApi.assignedValues).containsExactly("Batuta");
+    }
+
+    @Test
+    void rejectsChangedIdentifierOnResolvedElementBeforeDispatch() {
+        FakeNative nativeApi = new FakeNative("replacement-button");
+        var source = source(nativeApi);
+
+        assertThatThrownBy(() -> source.invoke(42, 0, "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("identifier changed");
+
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void rejectsMissingIdentifierBeforeDispatch() {
+        FakeNative nativeApi = new FakeNative(null);
+        var source = source(nativeApi);
+
+        assertThatThrownBy(() -> source.invoke(42, 0, "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read AXIdentifier failed");
+
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void rejectsInvalidPathBeforeCreatingNativeApplicationReference() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        var source = source(nativeApi);
+
+        assertThatThrownBy(() -> source.invoke(42, 0, "window.0", "save-button"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("tree path");
+
+        assertThat(nativeApi.applicationCreated).isFalse();
+    }
+
+    private static MacOsAccessibilityControlActionSource source(FakeNative nativeApi) {
+        return new MacOsAccessibilityControlActionSource(nativeApi, nativeApi);
+    }
+
+    private static final class FakeNative implements
+            MacOsAccessibilityControlActionSource.AccessibilityApi,
+            MacOsAccessibilityControlActionSource.CoreFoundation {
+        private final Map<Long, String> strings = new HashMap<>();
+        private final String controlIdentifier;
+        private long nextPointer = 100;
+        private boolean applicationCreated;
+        private boolean performedAction;
+        private long actionTarget;
+        private String performedActionName;
+        private final java.util.List<Long> attributeTargets = new java.util.ArrayList<>();
+        private final java.util.List<String> attributeNames = new java.util.ArrayList<>();
+        private final java.util.List<String> assignedValues = new java.util.ArrayList<>();
+
+        private FakeNative(String controlIdentifier) {
+            this.controlIdentifier = controlIdentifier;
+        }
+
+        @Override
+        public Pointer AXUIElementCreateApplication(int processIdentifier) {
+            applicationCreated = true;
+            return pointer(APPLICATION);
+        }
+
+        @Override
+        public int AXUIElementCopyAttributeValue(Pointer element, Pointer attribute, PointerByReference value) {
+            String name = string(attribute);
+            if (address(element) == APPLICATION && "AXWindows".equals(name)) {
+                value.setValue(pointer(WINDOWS));
+                return 0;
+            }
+            if (address(element) == WINDOW && "AXChildren".equals(name)) {
+                value.setValue(pointer(CHILDREN));
+                return 0;
+            }
+            if (address(element) == CONTROL && "AXIdentifier".equals(name) && controlIdentifier != null) {
+                value.setValue(createString(controlIdentifier));
+                return 0;
+            }
+            return 1;
+        }
+
+        @Override
+        public int AXUIElementSetAttributeValue(Pointer element, Pointer attribute, Pointer value) {
+            attributeTargets.add(address(element));
+            String attributeName = string(attribute);
+            attributeNames.add(attributeName);
+            if ("AXValue".equals(attributeName)) assignedValues.add(string(value));
+            return 0;
+        }
+
+        @Override
+        public int AXUIElementPerformAction(Pointer element, Pointer action) {
+            performedAction = true;
+            actionTarget = address(element);
+            performedActionName = string(action);
+            return 0;
+        }
+
+        @Override
+        public Pointer CFStringCreateWithCString(Pointer allocator, String value, int encoding) {
+            return createString(value);
+        }
+
+        @Override
+        public Pointer CFBooleanCreate(Pointer allocator, byte value) {
+            return pointer(nextPointer++);
+        }
+
+        @Override
+        public long CFGetTypeID(Pointer value) {
+            return CFStringGetTypeID();
+        }
+
+        @Override
+        public long CFStringGetTypeID() {
+            return 1;
+        }
+
+        @Override
+        public byte CFStringGetCString(Pointer value, byte[] buffer, long bufferSize, int encoding) {
+            byte[] bytes = string(value).getBytes(StandardCharsets.UTF_8);
+            if (bytes.length + 1 > buffer.length || bytes.length + 1 > bufferSize) return 0;
+            System.arraycopy(bytes, 0, buffer, 0, bytes.length);
+            buffer[bytes.length] = 0;
+            return 1;
+        }
+
+        @Override
+        public long CFArrayGetCount(Pointer array) {
+            long address = address(array);
+            if (address == WINDOWS || address == CHILDREN) return 1;
+            return 0;
+        }
+
+        @Override
+        public Pointer CFArrayGetValueAtIndex(Pointer array, long index) {
+            if (index != 0) return Pointer.NULL;
+            long address = address(array);
+            if (address == WINDOWS) return pointer(WINDOW);
+            if (address == CHILDREN) return pointer(CONTROL);
+            return Pointer.NULL;
+        }
+
+        @Override
+        public Pointer CFRetain(Pointer value) {
+            return value;
+        }
+
+        @Override
+        public void CFRelease(Pointer value) {
+            // Fake pointers are stable test fixtures; no native memory is allocated.
+        }
+
+        private Pointer createString(String value) {
+            long address = nextPointer++;
+            strings.put(address, value);
+            return pointer(address);
+        }
+
+        private String string(Pointer value) {
+            String result = strings.get(address(value));
+            if (result == null) throw new AssertionError("Unknown fake CFString pointer: " + address(value));
+            return result;
+        }
+
+        private static Pointer pointer(long address) {
+            return Pointer.createConstant(address);
+        }
+
+        private static long address(Pointer pointer) {
+            return Pointer.nativeValue(pointer);
+        }
+    }
+}
