@@ -130,6 +130,8 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Pointer operations must be scoped to a selected `DesktopWindow`; do not use the session-global `PointerInput` as a substitute for target scoping.
 - Use `WindowPoint` logical coordinates relative to the selected window. Do not mix screen coordinates and window-local coordinates.
 - A provider implementing `WindowPointerInput` must re-resolve the window, verify application allowlisting, obtain fresh bounds, reject minimized/stale windows, and validate the point immediately before dispatch.
+- Keep the resolved window index/identity and geometry/state in one immutable fresh-snapshot result; never combine an index from one AX enumeration with bounds cached from an earlier enumeration.
+- A process-targeted native event is not, by itself, proof that input is scoped to one top-level window. Do not advertise window-scoped pointer input until the provider can enforce that target scope.
 - Never clamp or redirect out-of-bounds coordinates. Missing or invalid bounds mean pointer dispatch is unavailable.
 - Keep keyboard delivery separate: it requires its own confirmed-focus and target policy.
 - Do not advertise pointer capability until the provider enforces these checks and has platform-specific permission diagnostics.
