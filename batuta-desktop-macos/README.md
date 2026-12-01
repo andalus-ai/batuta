@@ -25,7 +25,12 @@ AppKit's `NSWorkspace` API and maps them to the provider-neutral
 not collapsed into one entry.
 
 This metadata query does not inspect windows or accessibility elements and does
-not require Accessibility trust or Apple Events Automation consent. Window and
+not require Accessibility trust or Apple Events Automation consent. Before using
+a previously discovered process identifier for window/control work, the session
+re-queries `NSWorkspace` and verifies the same PID still maps to the expected
+bundle identity and, when available, executable path. Missing, ambiguous or
+changed instances fail closed; a recycled PID is never accepted on PID equality
+alone. Window and
 control discovery will be a separate operation and must check Accessibility trust
 before querying the Accessibility API. A non-macOS invocation fails explicitly
 rather than returning an empty list.
