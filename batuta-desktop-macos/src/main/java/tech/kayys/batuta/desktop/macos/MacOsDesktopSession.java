@@ -94,9 +94,10 @@ final class MacOsDesktopSession implements DesktopSession {
             @Override
             public List<DesktopWindow> windows() {
                 ensureOpen();
-                List<WindowDescriptor> found = MacOsDesktopSession.this.windows.listWindows(pid);
+                int verifiedPid = currentProcessIdentifier(descriptor);
+                List<WindowDescriptor> found = MacOsDesktopSession.this.windows.listWindows(verifiedPid);
                 return IntStream.range(0, found.size())
-                        .mapToObj(index -> window(pid, found.get(index)))
+                        .mapToObj(index -> window(descriptor, verifiedPid, found.get(index)))
                         .map(DesktopWindow.class::cast)
                         .toList();
             }
@@ -108,16 +109,17 @@ final class MacOsDesktopSession implements DesktopSession {
         };
     }
 
-    private DesktopWindow window(int pid, WindowDescriptor descriptor) {
+    private DesktopWindow window(ApplicationDescriptor application, int pid, WindowDescriptor descriptor) {
         return new DesktopWindow() {
             @Override public WindowDescriptor descriptor() { ensureOpen(); return descriptor; }
 
             @Override
             public List<ControlDescriptor> controls() {
                 ensureOpen();
-                int currentIndex = resolveWindowIndex(pid, descriptor);
+                int verifiedPid = currentProcessIdentifier(application);
+                int currentIndex = resolveWindowIndex(verifiedPid, descriptor);
                 return MacOsDesktopSession.this.controls.listControls(
-                        pid, currentIndex, MacOsAccessibilityTreeLimits.DEFAULT);
+                        verifiedPid, currentIndex, MacOsAccessibilityTreeLimits.DEFAULT);
             }
 
             @Override
@@ -128,7 +130,13 @@ final class MacOsDesktopSession implements DesktopSession {
                         .filter(candidate -> candidate.id().equals(controlId))
                         .findFirst()
                         .map(candidate -> MacOsDesktopSession.this.controls.control(
-                                pid, () -> resolveWindowIndex(pid, descriptor), candidate));
+                                pid, () -> {
+                                    int verifiedPid = currentProcessIdentifier(application);
+                                    if (verifiedPid != pid) {
+                                        throw new IllegalStateException("The application process changed; rediscover before acting.");
+                                    }
+                                    return resolveWindowIndex(verifiedPid, descriptor);
+                                }, candidate));
             }
 
             @Override public Optional<DesktopEvidence> screenshot() { ensureOpen(); return Optional.empty(); }
@@ -138,6 +146,11 @@ final class MacOsDesktopSession implements DesktopSession {
                 throw new UnsupportedOperationException("Window activation is not advertised by this provider.");
             }
         };
+    }
+
+    private int currentProcessIdentifier(ApplicationDescriptor descriptor) {
+        ensureOpen();
+        return applications.resolveRunningApplication(descriptor).processIdentifier();
     }
 
     private int resolveWindowIndex(int pid, WindowDescriptor descriptor) {
