@@ -80,7 +80,7 @@ class MacOsRunningApplicationCatalogTest {
                 new tech.kayys.batuta.desktop.api.id.ApplicationId("com.example.editor:412"),
                 "Example Editor", Optional.of("/Applications/Original.app/Contents/MacOS/Editor"));
 
-        assertThatThrownBy(() -> catalog.resolveRunningApplication(original))
+        assertThatThrownBy(() -> catalog.resolveProcessIdentifier(original))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("executable identity changed");
     }
