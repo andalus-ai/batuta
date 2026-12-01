@@ -38,7 +38,7 @@ public final class MacOsRunningApplicationCatalog {
      * Revalidates a previously discovered application instance before using its PID.
      * A PID alone is not durable because the operating system may reuse it.
      */
-    public MacOsRunningApplication resolveRunningApplication(ApplicationDescriptor descriptor) {
+    public int resolveProcessIdentifier(ApplicationDescriptor descriptor) {
         Objects.requireNonNull(descriptor, "descriptor");
         String value = descriptor.id().value();
         int separator = value.lastIndexOf(':');
@@ -71,7 +71,7 @@ public final class MacOsRunningApplicationCatalog {
                 && !descriptor.executable().equals(current.executablePath())) {
             throw new IllegalStateException("The application executable identity changed; rediscover it before acting.");
         }
-        return current;
+        return current.processIdentifier();
     }
 
     private static ApplicationDescriptor toDescriptor(MacOsRunningApplication application) {
