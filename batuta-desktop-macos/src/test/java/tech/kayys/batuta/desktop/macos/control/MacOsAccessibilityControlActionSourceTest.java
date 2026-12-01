@@ -17,13 +17,14 @@ class MacOsAccessibilityControlActionSourceTest {
     private static final long WINDOW = 3;
     private static final long CHILDREN = 4;
     private static final long CONTROL = 5;
+    private static final long OTHER_WINDOW = 6;
 
     @Test
     void dispatchesOnlyAfterTheExactResolvedElementMatchesExpectedIdentifier() {
         FakeNative nativeApi = new FakeNative("save-button");
         var source = source(nativeApi);
 
-        source.invoke(42, 0, "0.0", "save-button");
+        source.invoke(42, 0, "window-42", "0.0", "save-button");
 
         assertThat(nativeApi.performedAction).isTrue();
         assertThat(nativeApi.actionTarget).isEqualTo(CONTROL);
@@ -35,8 +36,8 @@ class MacOsAccessibilityControlActionSourceTest {
         FakeNative nativeApi = new FakeNative("search-field");
         var source = source(nativeApi);
 
-        source.focus(42, 0, "0.0", "search-field");
-        source.setValue(42, 0, "0.0", "search-field", "Batuta");
+        source.focus(42, 0, "window-42", "0.0", "search-field");
+        source.setValue(42, 0, "window-42", "0.0", "search-field", "Batuta");
 
         assertThat(nativeApi.attributeTargets).containsExactly(CONTROL, CONTROL);
         assertThat(nativeApi.attributeNames).containsExactly("AXFocused", "AXValue");
@@ -48,7 +49,7 @@ class MacOsAccessibilityControlActionSourceTest {
         FakeNative nativeApi = new FakeNative("replacement-button");
         var source = source(nativeApi);
 
-        assertThatThrownBy(() -> source.invoke(42, 0, "0.0", "save-button"))
+        assertThatThrownBy(() -> source.invoke(42, 0, "window-42", "0.0", "save-button"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("identifier changed");
 
@@ -60,7 +61,7 @@ class MacOsAccessibilityControlActionSourceTest {
         FakeNative nativeApi = new FakeNative(null);
         var source = source(nativeApi);
 
-        assertThatThrownBy(() -> source.invoke(42, 0, "0.0", "save-button"))
+        assertThatThrownBy(() -> source.invoke(42, 0, "window-42", "0.0", "save-button"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("read AXIdentifier failed");
 
@@ -72,11 +73,44 @@ class MacOsAccessibilityControlActionSourceTest {
         FakeNative nativeApi = new FakeNative("save-button");
         var source = source(nativeApi);
 
-        assertThatThrownBy(() -> source.invoke(42, 0, "window.0", "save-button"))
+        assertThatThrownBy(() -> source.invoke(42, 0, "window-42", "window.0", "save-button"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("tree path");
 
         assertThat(nativeApi.applicationCreated).isFalse();
+    }
+
+    @Test
+    void resolvesWindowByStableIdentifierAfterNativeWindowOrderChanges() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(java.util.List.of("other-window", "window-42"));
+
+        source(nativeApi).invoke(42, 0, "window-42", "0.0", "save-button");
+
+        assertThat(nativeApi.controlParent).isEqualTo(WINDOW);
+        assertThat(nativeApi.performedAction).isTrue();
+    }
+
+    @Test
+    void rejectsDuplicateWindowIdentifiersBeforeDispatch() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(java.util.List.of("window-42", "window-42"));
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void rejectsWindowWithoutApplicationIdentifierBeforeDispatch() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(java.util.List.of(""));
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+        assertThat(nativeApi.performedAction).isFalse();
     }
 
     private static MacOsAccessibilityControlActionSource source(FakeNative nativeApi) {
@@ -88,6 +122,8 @@ class MacOsAccessibilityControlActionSourceTest {
             MacOsAccessibilityControlActionSource.CoreFoundation {
         private final Map<Long, String> strings = new HashMap<>();
         private final String controlIdentifier;
+        private java.util.List<String> windowIdentifiers = new java.util.ArrayList<>(java.util.List.of("window-42"));
+        private long controlParent;
         private long nextPointer = 100;
         private boolean applicationCreated;
         private boolean performedAction;
@@ -114,7 +150,13 @@ class MacOsAccessibilityControlActionSourceTest {
                 value.setValue(pointer(WINDOWS));
                 return 0;
             }
-            if (address(element) == WINDOW && "AXChildren".equals(name)) {
+            if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXIdentifier".equals(name)) {
+                String windowId = address(element) == WINDOW ? "window-42" : "other-window";
+                value.setValue(createString(windowId));
+                return 0;
+            }
+            if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXChildren".equals(name)) {
+                controlParent = address(element);
                 value.setValue(pointer(CHILDREN));
                 return 0;
             }
@@ -174,15 +216,20 @@ class MacOsAccessibilityControlActionSourceTest {
         @Override
         public long CFArrayGetCount(Pointer array) {
             long address = address(array);
-            if (address == WINDOWS || address == CHILDREN) return 1;
+            if (address == WINDOWS) return windowIdentifiers.size();
+            if (address == CHILDREN) return 1;
             return 0;
         }
 
         @Override
         public Pointer CFArrayGetValueAtIndex(Pointer array, long index) {
-            if (index != 0) return Pointer.NULL;
             long address = address(array);
-            if (address == WINDOWS) return pointer(WINDOW);
+            if (address == WINDOWS) {
+                if (index < 0 || index >= windowIdentifiers.size()) return Pointer.NULL;
+                return pointer(windowIdentifiers.get((int) index).equals("window-42")
+                        ? WINDOW : OTHER_WINDOW);
+            }
+            if (index != 0) return Pointer.NULL;
             if (address == CHILDREN) return pointer(CONTROL);
             return Pointer.NULL;
         }

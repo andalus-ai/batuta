@@ -136,7 +136,7 @@ final class MacOsDesktopSession implements DesktopSession {
                                         throw new IllegalStateException("The application process changed; rediscover before acting.");
                                     }
                                     return resolveWindowIndex(verifiedPid, descriptor);
-                                }, candidate));
+                                }, windowAccessibilityIdentifier(pid, descriptor), candidate));
             }
 
             @Override public Optional<DesktopEvidence> screenshot() { ensureOpen(); return Optional.empty(); }
@@ -146,6 +146,20 @@ final class MacOsDesktopSession implements DesktopSession {
                 throw new UnsupportedOperationException("Window activation is not advertised by this provider.");
             }
         };
+    }
+
+    private static String windowAccessibilityIdentifier(int processIdentifier, WindowDescriptor descriptor) {
+        String prefix = processIdentifier + ":";
+        String value = descriptor.id().value();
+        if (!value.startsWith(prefix)) {
+            throw new IllegalArgumentException("Window descriptor does not belong to the selected application.");
+        }
+        String identifier = value.substring(prefix.length());
+        if (identifier.isBlank() || identifier.chars().allMatch(Character::isDigit)) {
+            throw new IllegalStateException(
+                    "The window has no unique application-provided AXIdentifier and cannot be acted on safely.");
+        }
+        return identifier;
     }
 
     private int currentProcessIdentifier(ApplicationDescriptor descriptor) {

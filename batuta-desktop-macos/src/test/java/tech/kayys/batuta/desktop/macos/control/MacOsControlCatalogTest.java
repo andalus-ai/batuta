@@ -76,9 +76,9 @@ class MacOsControlCatalogTest {
     void semanticControlDelegatesFocusInvokeAndTextToProviderSource() {
         var calls = new java.util.ArrayList<String>();
         MacOsControlActionSource actions = new MacOsControlActionSource() {
-            public void focus(int pid, int window, String id, String axIdentifier) { calls.add("focus:" + pid + ":" + window + ":" + id + ":" + axIdentifier); }
-            public void invoke(int pid, int window, String id, String axIdentifier) { calls.add("invoke:" + pid + ":" + window + ":" + id + ":" + axIdentifier); }
-            public void setValue(int pid, int window, String id, String axIdentifier, String value) {
+            public void focus(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { calls.add("focus:" + pid + ":" + window + ":" + id + ":" + axIdentifier); }
+            public void invoke(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { calls.add("invoke:" + pid + ":" + window + ":" + id + ":" + axIdentifier); }
+            public void setValue(int pid, int window, String windowAxIdentifier, String id, String axIdentifier, String value) {
                 calls.add("value:" + pid + ":" + window + ":" + id + ":" + axIdentifier + ":" + value);
             }
         };
@@ -88,7 +88,7 @@ class MacOsControlCatalogTest {
                         ControlRole.TEXT_FIELD, "Search")),
                 () -> actions);
         var descriptor = catalog.listControls(73, 1, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
-        var control = catalog.control(73, 1, descriptor);
+        var control = catalog.control(73, () -> 1, "window-ax", descriptor);
 
         control.focus();
         control.invoke();
@@ -120,9 +120,9 @@ class MacOsControlCatalogTest {
                         Optional.empty()),
                 (pid, window, limits) -> List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")),
                 () -> new MacOsControlActionSource() {
-                    public void focus(int pid, int window, String id, String axIdentifier) { }
-                    public void invoke(int pid, int window, String id, String axIdentifier) { }
-                    public void setValue(int pid, int window, String id, String axIdentifier, String value) { }
+                    public void focus(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { }
+                    public void invoke(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { }
+                    public void setValue(int pid, int window, String windowAxIdentifier, String id, String axIdentifier, String value) { }
                 });
         var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
         var control = catalog.control(73, 0, descriptor);
@@ -173,12 +173,12 @@ class MacOsControlCatalogTest {
                 () -> true, MacOsControlCatalogTest::granted,
                 (pid, window, limits) -> List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save")),
                 () -> new MacOsControlActionSource() {
-                    public void focus(int pid, int window, String id, String axIdentifier) { calls.add(window); }
-                    public void invoke(int pid, int window, String id, String axIdentifier) { calls.add(window); }
-                    public void setValue(int pid, int window, String id, String axIdentifier, String value) { calls.add(window); }
+                    public void focus(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { calls.add(window); }
+                    public void invoke(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { calls.add(window); }
+                    public void setValue(int pid, int window, String windowAxIdentifier, String id, String axIdentifier, String value) { calls.add(window); }
                 });
         var descriptor = catalog.listControls(73, 1, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
-        var control = catalog.control(73, currentWindow::get, descriptor);
+        var control = catalog.control(73, currentWindow::get, "window-ax", descriptor);
         currentWindow.set(4);
 
         control.invoke();
@@ -232,12 +232,12 @@ class MacOsControlCatalogTest {
                         snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save"),
                         snapshot("1", Optional.empty(), ControlRole.BUTTON, "Save")),
                 () -> new MacOsControlActionSource() {
-                    public void focus(int pid, int window, String id, String axIdentifier) { }
-                    public void invoke(int pid, int window, String id, String axIdentifier) { calls.add(axIdentifier); }
-                    public void setValue(int pid, int window, String id, String axIdentifier, String value) { }
+                    public void focus(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { }
+                    public void invoke(int pid, int window, String windowAxIdentifier, String id, String axIdentifier) { calls.add(axIdentifier); }
+                    public void setValue(int pid, int window, String windowAxIdentifier, String id, String axIdentifier, String value) { }
                 });
         var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
-        catalog.control(73, 0, descriptor).invoke();
+        catalog.control(73, () -> 0, "window-ax", descriptor).invoke();
 
         assertThat(calls).containsExactly("ax:0");
     }
