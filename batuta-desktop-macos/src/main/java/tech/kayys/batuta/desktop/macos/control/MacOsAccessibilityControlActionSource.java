@@ -186,11 +186,15 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
     }
 
     private static void requirePointer(Pointer pointer, String message) {
-        if (pointer == null || Pointer.NULL.equals(pointer)) throw new IllegalStateException(message);
+        if (isNull(pointer)) throw new IllegalStateException(message);
     }
 
     private void release(Pointer pointer) {
-        if (pointer != null && !Pointer.NULL.equals(pointer)) cf.CFRelease(pointer);
+        if (!isNull(pointer)) cf.CFRelease(pointer);
+    }
+
+    private static boolean isNull(Pointer pointer) {
+        return pointer == null || Pointer.nativeValue(pointer) == 0L;
     }
 
     @FunctionalInterface
