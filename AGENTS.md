@@ -112,6 +112,7 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Keep JNA and any native dependencies confined to the macOS provider module.
 - Revalidate the running application instance against fresh `NSWorkspace` metadata before window/control operations; PID equality alone is insufficient because process identifiers can be reused. Verify bundle identity and the discovered executable path when available, and fail closed on missing, ambiguous or changed instances.
 - Revalidate a semantic control against a fresh accessibility tree before every action; require a nonblank, unique app-provided `AXIdentifier` for actionable controls and validate it again on the exact native element immediately before dispatch. Reject missing, changed or duplicated identifiers and stale paths.
+- At the native semantic-action boundary, resolve the parent window from a fresh `AXWindows` enumeration by its unique app-provided window `AXIdentifier`; never authorize the target window by its old list index. Reject missing or duplicate window identifiers before resolving the control path.
 - Treat `AXIdentifier` as application-provided, not a durable native handle or atomic compare-and-act guarantee. Role/name are supporting fingerprints only; never authorize pointer/keyboard dispatch from them.
 - Keep native macOS integration tests separate from generic CI and run them only on macOS.
 - Advertise only capabilities that are actually implemented and permission-available for the active session.
