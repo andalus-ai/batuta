@@ -31,6 +31,19 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void focusAndValueAssignmentUseTheSameValidatedElementBoundary() {
+        FakeNative nativeApi = new FakeNative("search-field");
+        var source = source(nativeApi);
+
+        source.focus(42, 0, "0.0", "search-field");
+        source.setValue(42, 0, "0.0", "search-field", "Batuta");
+
+        assertThat(nativeApi.attributeTargets).containsExactly(CONTROL, CONTROL);
+        assertThat(nativeApi.attributeNames).containsExactly("AXFocused", "AXValue");
+        assertThat(nativeApi.assignedValues).containsExactly("Batuta");
+    }
+
+    @Test
     void rejectsChangedIdentifierOnResolvedElementBeforeDispatch() {
         FakeNative nativeApi = new FakeNative("replacement-button");
         var source = source(nativeApi);
@@ -80,6 +93,9 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean performedAction;
         private long actionTarget;
         private String performedActionName;
+        private final java.util.List<Long> attributeTargets = new java.util.ArrayList<>();
+        private final java.util.List<String> attributeNames = new java.util.ArrayList<>();
+        private final java.util.List<String> assignedValues = new java.util.ArrayList<>();
 
         private FakeNative(String controlIdentifier) {
             this.controlIdentifier = controlIdentifier;
@@ -111,6 +127,10 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public int AXUIElementSetAttributeValue(Pointer element, Pointer attribute, Pointer value) {
+            attributeTargets.add(address(element));
+            String attributeName = string(attribute);
+            attributeNames.add(attributeName);
+            if ("AXValue".equals(attributeName)) assignedValues.add(string(value));
             return 0;
         }
 
