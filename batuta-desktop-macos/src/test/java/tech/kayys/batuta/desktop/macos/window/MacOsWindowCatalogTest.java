@@ -116,6 +116,44 @@ class MacOsWindowCatalogTest {
     }
 
     @Test
+    void returnsIndexAndGeometryFromTheSameFreshWindowSnapshot() {
+        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
+                new MacOsWindowSnapshot("Editor", false, false, Optional.of("editor"),
+                        Optional.of(new ScreenRectangle(20, 30, 800, 600)))));
+        var catalog = new MacOsWindowCatalog(() -> true, MacOsWindowCatalogTest::granted, pid -> current.get());
+        var original = catalog.listWindows(412).getFirst();
+
+        current.set(List.of(
+                new MacOsWindowSnapshot("Editor", true, false, Optional.of("editor"),
+                        Optional.of(new ScreenRectangle(120, 130, 1000, 700)))));
+
+        MacOsResolvedWindow resolved = catalog.resolveWindow(412, original);
+
+        assertThat(resolved.index()).isZero();
+        assertThat(resolved.snapshot().bounds())
+                .contains(new ScreenRectangle(120, 130, 1000, 700));
+        assertThat(resolved.snapshot().focused()).isTrue();
+        assertThat(resolved.snapshot().minimized()).isFalse();
+    }
+
+    @Test
+    void returnsCurrentMinimizedStateInsteadOfReusingTheDiscoveryDescriptor() {
+        var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
+                new MacOsWindowSnapshot("Editor", false, false, Optional.of("editor"),
+                        Optional.of(new ScreenRectangle(20, 30, 800, 600)))));
+        var catalog = new MacOsWindowCatalog(() -> true, MacOsWindowCatalogTest::granted, pid -> current.get());
+        var original = catalog.listWindows(412).getFirst();
+
+        current.set(List.of(
+                new MacOsWindowSnapshot("Editor", false, true, Optional.of("editor"),
+                        Optional.of(new ScreenRectangle(20, 30, 800, 600)))));
+
+        MacOsResolvedWindow resolved = catalog.resolveWindow(412, original);
+
+        assertThat(resolved.snapshot().minimized()).isTrue();
+    }
+
+    @Test
     void refusesToResolveWindowsWithoutUniqueNativeIdentifiers() {
         var current = new java.util.concurrent.atomic.AtomicReference<>(List.of(
                 new MacOsWindowSnapshot("Editor", false, false, Optional.empty(), Optional.empty())));
