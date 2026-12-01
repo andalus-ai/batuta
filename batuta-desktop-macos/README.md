@@ -110,12 +110,18 @@ nonblank AXIdentifier that is unique within the current window tree; controls
 without one, or with a duplicated value, remain discoverable but are not actionable.
 
 Before dispatch, the catalog reads a fresh bounded tree and checks the original
-child path, semantic role/name and unique AXIdentifier. The native action adapter
-then resolves the child path again and reads AXIdentifier from that exact
+child path, semantic role/name and unique AXIdentifier. The session passes the
+window's unique app-provided AXIdentifier into the semantic handle. At the native
+action boundary, the adapter enumerates a fresh AXWindows array and resolves that
+exact window identifier, rejecting missing or duplicate matches; the previous
+window-list index is never used to authorize the target. It then resolves the
+child path within that window and reads AXIdentifier from the exact child
 AXUIElement immediately before performing focus, press or value assignment. It
-refuses a missing or changed identifier. This lets applications expose distinct
-controls with the same role and accessible name without relying on those labels
-as unique identity. Native AX handles are never retained by public control objects.
+refuses missing or changed identifiers. This remains safe if the application
+reorders its window list between the catalog check and native dispatch. It also
+lets applications expose distinct controls with the same role and accessible
+name without relying on those labels as unique identity. Native AX handles are
+never retained by public control objects.
 
 AXIdentifier remains an application-provided identifier, not a guaranteed durable
 native handle. Applications may change or reuse it, and the Accessibility API
