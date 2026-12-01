@@ -50,7 +50,11 @@ identifiers remain snapshot-scoped and are not durable native identities. They
 must never authorize pointer dispatch by themselves or be persisted across
 application changes/sessions. The session adapter now resolves an existing
 window descriptor against a fresh AX window list before reading its controls or
-performing a semantic control action. It accepts only a unique, nonblank
+performing a semantic control action. The internal `MacOsResolvedWindow` value
+keeps the fresh list index and its `MacOsWindowSnapshot` together, including
+current bounds, minimized state and focus state. Future coordinate-input code
+must consume this single fresh result; it must not combine a newly resolved index
+with geometry cached in the original `WindowDescriptor`. It accepts only a unique, nonblank
 application-supplied AXIdentifier for this resolution; windows that only have a
 positional fallback remain discoverable but fail closed for subsequent operations.
 This prevents a reordered window list from silently redirecting an old window
@@ -123,7 +127,7 @@ macOS validation. Generic CI includes injected CoreFoundation/Accessibility API 
 3. Window discovery through the Accessibility API, with explicit trust-state handling.
 4. Bounded semantic accessibility-tree traversal and control catalog mapping.
 5. Semantic focus, invoke and text-value actions through `DesktopControl`.
-6. Keyboard and pointer input as separately advertised fallback capabilities.
+6. Keyboard and pointer input as separately advertised fallback capabilities, only when the native dispatch mechanism can enforce the requested target scope. The macOS provider does not advertise either capability yet; a process-targeted event alone is not proof of a specific top-level window target.
 7. Screenshot evidence as a policy-controlled fallback.
 
 Native integration tests must run on macOS and remain separate from generic CI.
