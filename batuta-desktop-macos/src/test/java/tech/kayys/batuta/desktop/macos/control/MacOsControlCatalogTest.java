@@ -88,7 +88,7 @@ class MacOsControlCatalogTest {
                         ControlRole.TEXT_FIELD, "Search")),
                 () -> actions);
         var descriptor = catalog.listControls(73, 1, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
-        var control = catalog.control(73, 1, descriptor);
+        var control = catalog.control(73, () -> 1, "window-ax", descriptor);
 
         control.focus();
         control.invoke();
@@ -178,7 +178,7 @@ class MacOsControlCatalogTest {
                     public void setValue(int pid, int window, String windowAxIdentifier, String id, String axIdentifier, String value) { calls.add(window); }
                 });
         var descriptor = catalog.listControls(73, 1, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
-        var control = catalog.control(73, currentWindow::get, descriptor);
+        var control = catalog.control(73, currentWindow::get, "window-ax", descriptor);
         currentWindow.set(4);
 
         control.invoke();
@@ -237,7 +237,7 @@ class MacOsControlCatalogTest {
                     public void setValue(int pid, int window, String windowAxIdentifier, String id, String axIdentifier, String value) { }
                 });
         var descriptor = catalog.listControls(73, 0, MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
-        catalog.control(73, 0, descriptor).invoke();
+        catalog.control(73, () -> 0, "window-ax", descriptor).invoke();
 
         assertThat(calls).containsExactly("ax:0");
     }
