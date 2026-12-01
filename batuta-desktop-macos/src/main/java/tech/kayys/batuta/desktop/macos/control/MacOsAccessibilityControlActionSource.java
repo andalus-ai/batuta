@@ -190,28 +190,6 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         }
     }
 
-    private String readStringAttribute(Pointer element, String name) {
-        Pointer value = copyAttribute(element, name);
-        try {
-            if (cf.CFGetTypeID(value) != cf.CFStringGetTypeID()) {
-                throw new IllegalStateException("Accessibility attribute " + name + " is not a string.");
-            }
-            byte[] buffer = new byte[16_384];
-            if (cf.CFStringGetCString(value, buffer, buffer.length, UTF8_ENCODING) == 0) {
-                throw new IllegalStateException("Could not decode Accessibility attribute " + name + ".");
-            }
-            int length = 0;
-            while (length < buffer.length && buffer[length] != 0) length++;
-            String result = new String(buffer, 0, length, StandardCharsets.UTF_8);
-            if (result.isBlank()) {
-                throw new IllegalStateException("Accessibility attribute " + name + " is blank.");
-            }
-            return result;
-        } finally {
-            release(value);
-        }
-    }
-
     private Pointer copyAttribute(Pointer element, String name) {
         Pointer key = string(name);
         try {
