@@ -131,8 +131,9 @@ public final class MacOsControlCatalog {
             throw new IllegalArgumentException("Control descriptor does not belong to this application/window snapshot.");
         }
         String nativeIdentifier = requireIdentifier(id.substring(prefix.length()));
-        List<MacOsControlSnapshot> initialTree =
-                source.readTree(processIdentifier, initialWindowIndex, MacOsAccessibilityTreeLimits.DEFAULT);
+        List<MacOsControlSnapshot> initialTree = readTree(
+                processIdentifier, initialWindowIndex, expectedWindowAccessibilityIdentifier,
+                MacOsAccessibilityTreeLimits.DEFAULT);
         MacOsControlSnapshot original = findByPath(initialTree, nativeIdentifier);
         verifyDescriptorIdentity(original, descriptor);
         String expectedAccessibilityIdentifier =
@@ -236,6 +237,14 @@ public final class MacOsControlCatalog {
                     "The control AXIdentifier is missing or ambiguous in the current accessibility tree.");
         }
         return identifier;
+    }
+
+    private List<MacOsControlSnapshot> readTree(
+            int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            MacOsAccessibilityTreeLimits limits) {
+        return expectedWindowAccessibilityIdentifier == null
+                ? source.readTree(processIdentifier, windowIndex, limits)
+                : source.readTree(processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier, limits);
     }
 
     private void requireAccess(int processIdentifier, int windowIndex) {
