@@ -170,8 +170,9 @@ public final class MacOsControlCatalog {
             private ActionTarget resolveActionTarget() {
                 int windowIndex = currentWindowIndex.getAsInt();
                 requireAccess(processIdentifier, windowIndex);
-                List<MacOsControlSnapshot> currentTree =
-                        source.readTree(processIdentifier, windowIndex, MacOsAccessibilityTreeLimits.DEFAULT);
+                List<MacOsControlSnapshot> currentTree = readTree(
+                        processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier,
+                        MacOsAccessibilityTreeLimits.DEFAULT);
                 MacOsControlSnapshot current = findByPath(currentTree, nativeIdentifier);
                 verifyDescriptorIdentity(current, descriptor);
                 String currentAccessibilityIdentifier =
