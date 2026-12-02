@@ -247,7 +247,7 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
     }
 
     private static boolean isNull(Pointer pointer) {
-        return pointer == null || Pointer.NULL.equals(pointer);
+        return pointer == null || Pointer.nativeValue(pointer) == 0L;
     }
 
     private void release(Pointer pointer) {
