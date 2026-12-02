@@ -27,9 +27,27 @@ public final class MacOsControlCatalog {
         this(
                 () -> System.getProperty("os.name", "").toLowerCase().contains("mac"),
                 new tech.kayys.batuta.desktop.macos.diagnostics.MacOsAccessibilityTrustProbe()::check,
-                (processIdentifier, windowIndex, limits) ->
-                        new MacOsAccessibilityTreeSourceAdapter().readTree(processIdentifier, windowIndex, limits),
+                nativeTreeSource(),
                 MacOsAccessibilityControlActionSource::new);
+    }
+
+    private static MacOsAccessibilityTreeSource nativeTreeSource() {
+        return new MacOsAccessibilityTreeSource() {
+            @Override
+            public List<MacOsControlSnapshot> readTree(
+                    int processIdentifier, int windowIndex, MacOsAccessibilityTreeLimits limits) {
+                return new MacOsAccessibilityTreeSourceAdapter()
+                        .readTree(processIdentifier, windowIndex, limits);
+            }
+
+            @Override
+            public List<MacOsControlSnapshot> readTree(
+                    int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+                    MacOsAccessibilityTreeLimits limits) {
+                return new MacOsAccessibilityTreeSourceAdapter()
+                        .readTree(processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier, limits);
+            }
+        };
     }
 
     MacOsControlCatalog(
@@ -58,9 +76,18 @@ public final class MacOsControlCatalog {
      */
     public List<ControlDescriptor> listControls(
             int processIdentifier, int windowIndex, MacOsAccessibilityTreeLimits limits) {
+        return listControls(processIdentifier, windowIndex, null, limits);
+    }
+
+    /** Lists controls from the fresh native window matching the supplied AXIdentifier. */
+    public List<ControlDescriptor> listControls(
+            int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            MacOsAccessibilityTreeLimits limits) {
         requireAccess(processIdentifier, windowIndex);
         Objects.requireNonNull(limits, "limits");
-        List<MacOsControlSnapshot> snapshots = source.readTree(processIdentifier, windowIndex, limits);
+        List<MacOsControlSnapshot> snapshots = expectedWindowAccessibilityIdentifier == null
+                ? source.readTree(processIdentifier, windowIndex, limits)
+                : source.readTree(processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier, limits);
         if (snapshots.size() > limits.maxNodes()) {
             throw new IllegalStateException("Accessibility source exceeded the configured node limit.");
         }
@@ -122,8 +149,9 @@ public final class MacOsControlCatalog {
             throw new IllegalArgumentException("Control descriptor does not belong to this application/window snapshot.");
         }
         String nativeIdentifier = requireIdentifier(id.substring(prefix.length()));
-        List<MacOsControlSnapshot> initialTree =
-                source.readTree(processIdentifier, initialWindowIndex, MacOsAccessibilityTreeLimits.DEFAULT);
+        List<MacOsControlSnapshot> initialTree = readTree(
+                processIdentifier, initialWindowIndex, expectedWindowAccessibilityIdentifier,
+                MacOsAccessibilityTreeLimits.DEFAULT);
         MacOsControlSnapshot original = findByPath(initialTree, nativeIdentifier);
         verifyDescriptorIdentity(original, descriptor);
         String expectedAccessibilityIdentifier =
@@ -160,8 +188,9 @@ public final class MacOsControlCatalog {
             private ActionTarget resolveActionTarget() {
                 int windowIndex = currentWindowIndex.getAsInt();
                 requireAccess(processIdentifier, windowIndex);
-                List<MacOsControlSnapshot> currentTree =
-                        source.readTree(processIdentifier, windowIndex, MacOsAccessibilityTreeLimits.DEFAULT);
+                List<MacOsControlSnapshot> currentTree = readTree(
+                        processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier,
+                        MacOsAccessibilityTreeLimits.DEFAULT);
                 MacOsControlSnapshot current = findByPath(currentTree, nativeIdentifier);
                 verifyDescriptorIdentity(current, descriptor);
                 String currentAccessibilityIdentifier =
@@ -227,6 +256,14 @@ public final class MacOsControlCatalog {
                     "The control AXIdentifier is missing or ambiguous in the current accessibility tree.");
         }
         return identifier;
+    }
+
+    private List<MacOsControlSnapshot> readTree(
+            int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            MacOsAccessibilityTreeLimits limits) {
+        return expectedWindowAccessibilityIdentifier == null
+                ? source.readTree(processIdentifier, windowIndex, limits)
+                : source.readTree(processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier, limits);
     }
 
     private void requireAccess(int processIdentifier, int windowIndex) {

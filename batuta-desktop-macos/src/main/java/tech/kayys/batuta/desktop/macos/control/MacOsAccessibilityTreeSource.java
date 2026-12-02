@@ -11,4 +11,18 @@ import java.util.List;
 interface MacOsAccessibilityTreeSource {
     List<MacOsControlSnapshot> readTree(
             int processIdentifier, int windowIndex, MacOsAccessibilityTreeLimits limits);
+
+    /**
+     * Reads the window identified by its unique application-provided AXIdentifier.
+     * Implementations should resolve it from a fresh AXWindows list; the index is
+     * only a snapshot position used to preserve provider-neutral control IDs.
+     */
+    default List<MacOsControlSnapshot> readTree(
+            int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            MacOsAccessibilityTreeLimits limits) {
+        if (expectedWindowAccessibilityIdentifier == null || expectedWindowAccessibilityIdentifier.isBlank()) {
+            throw new IllegalArgumentException("A stable window AXIdentifier is required.");
+        }
+        return readTree(processIdentifier, windowIndex, limits);
+    }
 }

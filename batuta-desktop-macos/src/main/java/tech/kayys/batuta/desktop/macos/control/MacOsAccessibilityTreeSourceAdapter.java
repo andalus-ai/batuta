@@ -39,6 +39,22 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
     @Override
     public List<MacOsControlSnapshot> readTree(
             int processIdentifier, int windowIndex, MacOsAccessibilityTreeLimits limits) {
+        return readTreeInternal(processIdentifier, windowIndex, null, limits);
+    }
+
+    @Override
+    public List<MacOsControlSnapshot> readTree(
+            int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            MacOsAccessibilityTreeLimits limits) {
+        if (expectedWindowAccessibilityIdentifier == null || expectedWindowAccessibilityIdentifier.isBlank()) {
+            throw new IllegalArgumentException("A stable window AXIdentifier is required.");
+        }
+        return readTreeInternal(processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier, limits);
+    }
+
+    private List<MacOsControlSnapshot> readTreeInternal(
+            int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            MacOsAccessibilityTreeLimits limits) {
         if (processIdentifier <= 0 || windowIndex < 0) {
             throw new IllegalArgumentException("A positive process identifier and non-negative window index are required.");
         }
@@ -49,11 +65,15 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
             Pointer windows = copyAttribute(application, "AXWindows");
             if (isNull(windows)) return List.of();
             ownedReferences.add(windows);
-            long windowCount = cf.CFArrayGetCount(windows);
-            if (windowIndex >= windowCount) return List.of();
-
-            Pointer window = cf.CFArrayGetValueAtIndex(windows, windowIndex);
-            requirePointer(window, "macOS returned an invalid window reference.");
+            Pointer window;
+            if (expectedWindowAccessibilityIdentifier == null) {
+                long windowCount = cf.CFArrayGetCount(windows);
+                if (windowIndex >= windowCount) return List.of();
+                window = cf.CFArrayGetValueAtIndex(windows, windowIndex);
+                requirePointer(window, "macOS returned an invalid window reference.");
+            } else {
+                window = resolveWindowByAccessibilityIdentifier(windows, expectedWindowAccessibilityIdentifier);
+            }
             cf.CFRetain(window);
             ownedReferences.add(window);
 
@@ -97,6 +117,27 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
             }
             release(application);
         }
+    }
+
+    private Pointer resolveWindowByAccessibilityIdentifier(Pointer windows, String expectedIdentifier) {
+        Pointer match = null;
+        int matches = 0;
+        long count = cf.CFArrayGetCount(windows);
+        for (long index = 0; index < count; index++) {
+            Pointer candidate = cf.CFArrayGetValueAtIndex(windows, index);
+            requirePointer(candidate, "macOS returned an invalid window reference.");
+            Optional<String> identifier = readStringAttribute(candidate, "AXIdentifier")
+                    .filter(value -> !value.isBlank());
+            if (identifier.filter(expectedIdentifier::equals).isPresent()) {
+                matches++;
+                if (matches == 1) match = candidate;
+            }
+        }
+        if (matches != 1) {
+            throw new IllegalStateException(
+                    "The requested window AXIdentifier is missing or ambiguous; rediscover the window.");
+        }
+        return match;
     }
 
     private MacOsControlSnapshot readSnapshot(Node node) {
