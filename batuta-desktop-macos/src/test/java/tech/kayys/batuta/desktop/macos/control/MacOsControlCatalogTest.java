@@ -99,6 +99,38 @@ class MacOsControlCatalogTest {
     }
 
     @Test
+    void stableWindowIdentifierIsUsedForListingAndEverySemanticRevalidationRead() {
+        var windowIdentifiers = new java.util.ArrayList<String>();
+        MacOsAccessibilityTreeSource source = new MacOsAccessibilityTreeSource() {
+            @Override
+            public List<MacOsControlSnapshot> readTree(
+                    int pid, int window, MacOsAccessibilityTreeLimits limits) {
+                throw new AssertionError("stable session reads must not fall back to window indexes");
+            }
+
+            @Override
+            public List<MacOsControlSnapshot> readTree(
+                    int pid, int window, String expectedWindowIdentifier, MacOsAccessibilityTreeLimits limits) {
+                windowIdentifiers.add(expectedWindowIdentifier);
+                return List.of(snapshot("0", Optional.empty(), ControlRole.BUTTON, "Save"));
+            }
+        };
+        var catalog = new MacOsControlCatalog(
+                () -> true, MacOsControlCatalogTest::granted, source,
+                () -> new MacOsControlActionSource() {
+                    public void focus(int pid, int window, String windowAx, String id, String ax) { }
+                    public void invoke(int pid, int window, String windowAx, String id, String ax) { }
+                    public void setValue(int pid, int window, String windowAx, String id, String ax, String value) { }
+                });
+
+        var descriptor = catalog.listControls(
+                73, 1, "stable-window", MacOsAccessibilityTreeLimits.DEFAULT).getFirst();
+        catalog.control(73, () -> 1, "stable-window", descriptor).invoke();
+
+        assertThat(windowIdentifiers).containsExactly("stable-window", "stable-window", "stable-window");
+    }
+
+    @Test
     void semanticControlRejectsForeignSnapshotIdentifiers() {
         var catalog = catalog((pid, window, limits) -> List.of());
         var foreign = new tech.kayys.batuta.desktop.api.control.ControlDescriptor(
