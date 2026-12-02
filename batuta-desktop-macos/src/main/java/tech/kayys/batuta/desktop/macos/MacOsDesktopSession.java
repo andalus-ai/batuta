@@ -119,7 +119,8 @@ final class MacOsDesktopSession implements DesktopSession {
                 int verifiedPid = currentProcessIdentifier(application);
                 int currentIndex = resolveWindowIndex(verifiedPid, descriptor);
                 return MacOsDesktopSession.this.controls.listControls(
-                        verifiedPid, currentIndex, MacOsAccessibilityTreeLimits.DEFAULT);
+                        verifiedPid, currentIndex, windowAccessibilityIdentifier(verifiedPid, descriptor),
+                        MacOsAccessibilityTreeLimits.DEFAULT);
             }
 
             @Override
