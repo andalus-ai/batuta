@@ -34,6 +34,46 @@ public final class MacOsRunningApplicationCatalog {
                 .toList();
     }
 
+    /**
+     * Revalidates a previously discovered application instance before using its PID.
+     * A PID alone is not durable because the operating system may reuse it.
+     */
+    public int resolveProcessIdentifier(ApplicationDescriptor descriptor) {
+        Objects.requireNonNull(descriptor, "descriptor");
+        String value = descriptor.id().value();
+        int separator = value.lastIndexOf(':');
+        if (separator <= 0 || separator == value.length() - 1) {
+            throw new IllegalStateException("Application identifier is not a valid instance identifier.");
+        }
+        final int pid;
+        try {
+            pid = Integer.parseInt(value.substring(separator + 1));
+        } catch (NumberFormatException invalid) {
+            throw new IllegalStateException("Application identifier contains an invalid process identifier.", invalid);
+        }
+        if (pid <= 0) throw new IllegalStateException("Application process identifier must be positive.");
+
+        String expectedIdentity = value.substring(0, separator);
+        List<MacOsRunningApplication> matches = source.listRunningApplications().stream()
+                .filter(application -> application.processIdentifier() == pid)
+                .toList();
+        if (matches.size() != 1) {
+            throw new IllegalStateException("The application instance is no longer uniquely running; rediscover it.");
+        }
+        MacOsRunningApplication current = matches.getFirst();
+        String currentIdentity = current.bundleIdentifier()
+                .filter(identity -> !identity.isBlank())
+                .orElse("process");
+        if (!expectedIdentity.equals(currentIdentity)) {
+            throw new IllegalStateException("The process identifier now belongs to a different application instance.");
+        }
+        if (descriptor.executable().isPresent()
+                && !descriptor.executable().equals(current.executablePath())) {
+            throw new IllegalStateException("The application executable identity changed; rediscover it before acting.");
+        }
+        return current.processIdentifier();
+    }
+
     private static ApplicationDescriptor toDescriptor(MacOsRunningApplication application) {
         String identity = application.bundleIdentifier()
                 .filter(value -> !value.isBlank())

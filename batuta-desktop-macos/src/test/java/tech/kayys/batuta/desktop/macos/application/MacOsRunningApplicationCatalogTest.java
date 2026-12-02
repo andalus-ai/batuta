@@ -41,6 +41,63 @@ class MacOsRunningApplicationCatalogTest {
     }
 
     @Test
+    void revalidatesTheSameRunningApplicationInstance() {
+        var catalog = new MacOsRunningApplicationCatalog(
+                () -> true,
+                () -> List.of(new MacOsRunningApplication(
+                        412, Optional.of("com.example.editor"), "Example Editor",
+                        Optional.of("/Applications/Editor.app/Contents/MacOS/Editor"))));
+        var descriptor = catalog.listRunningApplications().getFirst();
+
+        var current = catalog.resolveProcessIdentifier(descriptor);
+
+        assertThat(current).isEqualTo(412);
+    }
+
+    @Test
+    void rejectsPidReuseByADifferentBundleIdentifier() {
+        var catalog = new MacOsRunningApplicationCatalog(
+                () -> true,
+                () -> List.of(new MacOsRunningApplication(
+                        412, Optional.of("com.example.replacement"), "Replacement", Optional.empty())));
+        var original = new tech.kayys.batuta.desktop.api.application.ApplicationDescriptor(
+                new tech.kayys.batuta.desktop.api.id.ApplicationId("com.example.editor:412"),
+                "Example Editor", Optional.empty());
+
+        assertThatThrownBy(() -> catalog.resolveProcessIdentifier(original))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("different application");
+    }
+
+    @Test
+    void rejectsPidReuseWhenExecutableIdentityChanges() {
+        var catalog = new MacOsRunningApplicationCatalog(
+                () -> true,
+                () -> List.of(new MacOsRunningApplication(
+                        412, Optional.of("com.example.editor"), "Example Editor",
+                        Optional.of("/Applications/Replacement.app/Contents/MacOS/Editor"))));
+        var original = new tech.kayys.batuta.desktop.api.application.ApplicationDescriptor(
+                new tech.kayys.batuta.desktop.api.id.ApplicationId("com.example.editor:412"),
+                "Example Editor", Optional.of("/Applications/Original.app/Contents/MacOS/Editor"));
+
+        assertThatThrownBy(() -> catalog.resolveProcessIdentifier(original))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("executable identity changed");
+    }
+
+    @Test
+    void rejectsAnApplicationInstanceThatIsNoLongerRunning() {
+        var catalog = new MacOsRunningApplicationCatalog(() -> true, List::of);
+        var original = new tech.kayys.batuta.desktop.api.application.ApplicationDescriptor(
+                new tech.kayys.batuta.desktop.api.id.ApplicationId("com.example.editor:412"),
+                "Example Editor", Optional.empty());
+
+        assertThatThrownBy(() -> catalog.resolveProcessIdentifier(original))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("no longer uniquely running");
+    }
+
+    @Test
     void rejectsNonMacOsWithoutCallingNativeSource() {
         var catalog = new MacOsRunningApplicationCatalog(
                 () -> false,

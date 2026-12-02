@@ -100,6 +100,18 @@ public final class MacOsControlCatalog {
      */
     public DesktopControl control(
             int processIdentifier, IntSupplier currentWindowIndex, ControlDescriptor descriptor) {
+        return control(processIdentifier, currentWindowIndex, null, descriptor);
+    }
+
+    /**
+     * Creates a semantic handle bound to the application's unique window AXIdentifier.
+     * The native action adapter resolves this identity from a fresh AXWindows list
+     * immediately before dispatch; the index is retained only for compatibility
+     * with the control-tree snapshot path.
+     */
+    public DesktopControl control(
+            int processIdentifier, IntSupplier currentWindowIndex,
+            String expectedWindowAccessibilityIdentifier, ControlDescriptor descriptor) {
         Objects.requireNonNull(descriptor, "descriptor");
         Objects.requireNonNull(currentWindowIndex, "currentWindowIndex");
         int initialWindowIndex = currentWindowIndex.getAsInt();
@@ -126,23 +138,23 @@ public final class MacOsControlCatalog {
             @Override
             public void invoke() {
                 ActionTarget target = resolveActionTarget();
-                actions().invoke(processIdentifier, target.windowIndex(), target.nativeIdentifier(),
-                        target.accessibilityIdentifier());
+                actions().invoke(processIdentifier, target.windowIndex(), target.windowAccessibilityIdentifier(),
+                        target.nativeIdentifier(), target.accessibilityIdentifier());
             }
 
             @Override
             public void focus() {
                 ActionTarget target = resolveActionTarget();
-                actions().focus(processIdentifier, target.windowIndex(), target.nativeIdentifier(),
-                        target.accessibilityIdentifier());
+                actions().focus(processIdentifier, target.windowIndex(), target.windowAccessibilityIdentifier(),
+                        target.nativeIdentifier(), target.accessibilityIdentifier());
             }
 
             @Override
             public void setValue(String value) {
                 Objects.requireNonNull(value, "value");
                 ActionTarget target = resolveActionTarget();
-                actions().setValue(processIdentifier, target.windowIndex(), target.nativeIdentifier(),
-                        target.accessibilityIdentifier(), value);
+                actions().setValue(processIdentifier, target.windowIndex(), target.windowAccessibilityIdentifier(),
+                        target.nativeIdentifier(), target.accessibilityIdentifier(), value);
             }
 
             private ActionTarget resolveActionTarget() {
@@ -164,7 +176,12 @@ public final class MacOsControlCatalog {
                 if (!current.visible()) {
                     throw new IllegalStateException("The accessibility control is not visible.");
                 }
-                return new ActionTarget(windowIndex, current.nativeIdentifier(), currentAccessibilityIdentifier);
+                if (expectedWindowAccessibilityIdentifier == null || expectedWindowAccessibilityIdentifier.isBlank()) {
+                    throw new IllegalStateException(
+                            "The window has no stable application-provided AXIdentifier; rediscover it before acting.");
+                }
+                return new ActionTarget(windowIndex, expectedWindowAccessibilityIdentifier,
+                        current.nativeIdentifier(), currentAccessibilityIdentifier);
             }
 
             private MacOsControlActionSource actions() {
@@ -235,5 +252,7 @@ public final class MacOsControlCatalog {
         return value;
     }
 
-    private record ActionTarget(int windowIndex, String nativeIdentifier, String accessibilityIdentifier) { }
+    private record ActionTarget(
+            int windowIndex, String windowAccessibilityIdentifier,
+            String nativeIdentifier, String accessibilityIdentifier) { }
 }
