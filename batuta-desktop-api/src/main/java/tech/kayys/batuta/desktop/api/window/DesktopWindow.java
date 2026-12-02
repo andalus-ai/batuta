@@ -6,6 +6,7 @@ import tech.kayys.batuta.desktop.api.evidence.DesktopEvidence;
 import tech.kayys.batuta.desktop.api.id.ControlId;
 import java.util.List;
 import java.util.Optional;
+import tech.kayys.batuta.desktop.api.input.WindowPointerInput;
 
 /** A top-level desktop window; intentionally distinct from a browser page or tab. */
 public interface DesktopWindow {
@@ -13,5 +14,8 @@ public interface DesktopWindow {
     List<ControlDescriptor> controls();
     Optional<DesktopControl> control(ControlId id);
     Optional<DesktopEvidence> screenshot();
+
+    /** Returns pointer actions scoped to this window, when the provider can enforce that scope. */
+    default Optional<WindowPointerInput> pointerInput() { return Optional.empty(); }
     void activate();
 }

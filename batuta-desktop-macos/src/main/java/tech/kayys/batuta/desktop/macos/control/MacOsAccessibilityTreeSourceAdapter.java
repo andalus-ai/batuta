@@ -109,8 +109,10 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
         boolean enabled = readBooleanAttribute(node.element(), "AXEnabled").orElse(true);
         boolean hidden = readBooleanAttribute(node.element(), "AXHidden").orElse(false);
         boolean focused = readBooleanAttribute(node.element(), "AXFocused").orElse(false);
+        Optional<String> accessibilityIdentifier = readStringAttribute(node.element(), "AXIdentifier")
+                .filter(identifier -> !identifier.isBlank());
         return new MacOsControlSnapshot(
-                node.id(), Optional.ofNullable(node.parentId()),
+                node.id(), accessibilityIdentifier, Optional.ofNullable(node.parentId()),
                 mapRole(nativeRole), name, value, enabled, !hidden, focused);
     }
 

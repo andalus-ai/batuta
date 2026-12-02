@@ -4,7 +4,9 @@ import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Resolves snapshot-scoped tree paths afresh for each operation; native handles never escape. */
 final class MacOsAccessibilityControlActionSource implements MacOsControlActionSource {
@@ -27,8 +29,10 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
     }
 
     @Override
-    public void focus(int pid, int windowIndex, String identifier) {
-        withElement(pid, windowIndex, identifier, element -> {
+    public void focus(int pid, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            String identifier, String expectedAccessibilityIdentifier) {
+        withElement(pid, windowIndex, expectedWindowAccessibilityIdentifier,
+                identifier, expectedAccessibilityIdentifier, element -> {
             Pointer key = string("AXFocused");
             try {
                 Pointer value = cf.CFBooleanCreate(Pointer.NULL, (byte) 1);
@@ -45,8 +49,10 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
     }
 
     @Override
-    public void invoke(int pid, int windowIndex, String identifier) {
-        withElement(pid, windowIndex, identifier, element -> {
+    public void invoke(int pid, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            String identifier, String expectedAccessibilityIdentifier) {
+        withElement(pid, windowIndex, expectedWindowAccessibilityIdentifier,
+                identifier, expectedAccessibilityIdentifier, element -> {
             Pointer action = string("AXPress");
             try {
                 requireSuccess(ax.AXUIElementPerformAction(element, action), "invoke");
@@ -57,9 +63,11 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
     }
 
     @Override
-    public void setValue(int pid, int windowIndex, String identifier, String value) {
+    public void setValue(int pid, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            String identifier, String expectedAccessibilityIdentifier, String value) {
         Objects.requireNonNull(value, "value");
-        withElement(pid, windowIndex, identifier, element -> {
+        withElement(pid, windowIndex, expectedWindowAccessibilityIdentifier,
+                identifier, expectedAccessibilityIdentifier, element -> {
             Pointer key = string("AXValue");
             try {
                 Pointer nativeValue = string(value);
@@ -74,8 +82,12 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         });
     }
 
-    private void withElement(int pid, int windowIndex, String identifier, ElementOperation operation) {
+    private void withElement(int pid, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            String identifier, String expectedAccessibilityIdentifier, ElementOperation operation) {
         if (pid <= 0 || windowIndex < 0) throw new IllegalArgumentException("Invalid application or window index.");
+        if (expectedWindowAccessibilityIdentifier == null || expectedWindowAccessibilityIdentifier.isBlank()) {
+            throw new IllegalStateException("A unique application-provided window AXIdentifier is required.");
+        }
         String[] path = Objects.requireNonNull(identifier, "identifier").split("\\.", -1);
         if (path.length == 0 || !path[0].equals("0")) {
             throw new IllegalArgumentException("Control identifier is not a valid accessibility-tree path.");
@@ -92,12 +104,27 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         try {
             Pointer windows = copyAttribute(application, "AXWindows");
             try {
-                if (windowIndex >= cf.CFArrayGetCount(windows)) {
-                    throw new IllegalStateException("The window snapshot is stale; rediscover the window.");
+                long count = cf.CFArrayGetCount(windows);
+                int matches = 0;
+                for (long index = 0; index < count; index++) {
+                    Pointer candidate = cf.CFArrayGetValueAtIndex(windows, index);
+                    requirePointer(candidate, "macOS returned an invalid window reference.");
+                    Optional<String> candidateIdentifier =
+                            readOptionalStringAttribute(candidate, "AXIdentifier");
+                    if (candidateIdentifier.filter(expectedWindowAccessibilityIdentifier::equals).isPresent()) {
+                        matches++;
+                        if (matches == 1) {
+                            current = candidate;
+                            cf.CFRetain(current);
+                        }
+                    }
                 }
-                current = cf.CFArrayGetValueAtIndex(windows, windowIndex);
-                requirePointer(current, "The requested window is no longer available.");
-                cf.CFRetain(current);
+                if (matches != 1) {
+                    release(current);
+                    current = null;
+                    throw new IllegalStateException(
+                            "The requested window AXIdentifier is missing or ambiguous; rediscover the window.");
+                }
             } finally {
                 release(windows);
             }
@@ -124,10 +151,42 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
                 release(current);
                 current = next;
             }
+            String actualIdentifier = readStringAttribute(current, "AXIdentifier");
+            if (!actualIdentifier.equals(expectedAccessibilityIdentifier)) {
+                throw new IllegalStateException(
+                        "The accessibility control identifier changed; rediscover controls before acting.");
+            }
             operation.apply(current);
         } finally {
             release(current);
             release(application);
+        }
+    }
+
+    private Optional<String> readOptionalStringAttribute(Pointer element, String name) {
+        Pointer key = string(name);
+        try {
+            PointerByReference result = new PointerByReference();
+            int status = ax.AXUIElementCopyAttributeValue(element, key, result);
+            if (status == -25212) return Optional.empty();
+            requireSuccess(status, "read " + name);
+            Pointer value = result.getValue();
+            requirePointer(value, "macOS returned no value for Accessibility attribute " + name + ".");
+            try {
+                if (cf.CFGetTypeID(value) != cf.CFStringGetTypeID()) return Optional.empty();
+                byte[] buffer = new byte[16_384];
+                if (cf.CFStringGetCString(value, buffer, buffer.length, UTF8_ENCODING) == 0) {
+                    return Optional.empty();
+                }
+                int length = 0;
+                while (length < buffer.length && buffer[length] != 0) length++;
+                String decoded = new String(buffer, 0, length, StandardCharsets.UTF_8);
+                return decoded.isBlank() ? Optional.empty() : Optional.of(decoded);
+            } finally {
+                release(value);
+            }
+        } finally {
+            release(key);
         }
     }
 
@@ -145,6 +204,28 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         }
     }
 
+    private String readStringAttribute(Pointer element, String name) {
+        Pointer value = copyAttribute(element, name);
+        try {
+            if (cf.CFGetTypeID(value) != cf.CFStringGetTypeID()) {
+                throw new IllegalStateException("Accessibility attribute " + name + " is not a string.");
+            }
+            byte[] buffer = new byte[16_384];
+            if (cf.CFStringGetCString(value, buffer, buffer.length, UTF8_ENCODING) == 0) {
+                throw new IllegalStateException("Could not decode Accessibility attribute " + name + ".");
+            }
+            int length = 0;
+            while (length < buffer.length && buffer[length] != 0) length++;
+            String result = new String(buffer, 0, length, StandardCharsets.UTF_8);
+            if (result.isBlank()) {
+                throw new IllegalStateException("Accessibility attribute " + name + " is blank.");
+            }
+            return result;
+        } finally {
+            release(value);
+        }
+    }
+
     private Pointer string(String value) {
         Pointer result = cf.CFStringCreateWithCString(Pointer.NULL, value, UTF8_ENCODING);
         requirePointer(result, "Could not allocate a CoreFoundation string.");
@@ -158,11 +239,15 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
     }
 
     private static void requirePointer(Pointer pointer, String message) {
-        if (pointer == null || Pointer.NULL.equals(pointer)) throw new IllegalStateException(message);
+        if (isNull(pointer)) throw new IllegalStateException(message);
     }
 
     private void release(Pointer pointer) {
-        if (pointer != null && !Pointer.NULL.equals(pointer)) cf.CFRelease(pointer);
+        if (!isNull(pointer)) cf.CFRelease(pointer);
+    }
+
+    private static boolean isNull(Pointer pointer) {
+        return pointer == null || Pointer.nativeValue(pointer) == 0L;
     }
 
     @FunctionalInterface
@@ -180,6 +265,9 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
     interface CoreFoundation extends Library {
         Pointer CFStringCreateWithCString(Pointer allocator, String value, int encoding);
         Pointer CFBooleanCreate(Pointer allocator, byte value);
+        long CFGetTypeID(Pointer value);
+        long CFStringGetTypeID();
+        byte CFStringGetCString(Pointer value, byte[] buffer, long bufferSize, int encoding);
         long CFArrayGetCount(Pointer array);
         Pointer CFArrayGetValueAtIndex(Pointer array, long index);
         Pointer CFRetain(Pointer value);

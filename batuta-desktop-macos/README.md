@@ -25,7 +25,12 @@ AppKit's `NSWorkspace` API and maps them to the provider-neutral
 not collapsed into one entry.
 
 This metadata query does not inspect windows or accessibility elements and does
-not require Accessibility trust or Apple Events Automation consent. Window and
+not require Accessibility trust or Apple Events Automation consent. Before using
+a previously discovered process identifier for window/control work, the session
+re-queries `NSWorkspace` and verifies the same PID still maps to the expected
+bundle identity and, when available, executable path. Missing, ambiguous or
+changed instances fail closed; a recycled PID is never accepted on PID equality
+alone. Window and
 control discovery will be a separate operation and must check Accessibility trust
 before querying the Accessibility API. A non-macOS invocation fails explicitly
 rather than returning an empty list.
@@ -50,7 +55,11 @@ identifiers remain snapshot-scoped and are not durable native identities. They
 must never authorize pointer dispatch by themselves or be persisted across
 application changes/sessions. The session adapter now resolves an existing
 window descriptor against a fresh AX window list before reading its controls or
-performing a semantic control action. It accepts only a unique, nonblank
+performing a semantic control action. The internal `MacOsResolvedWindow` value
+keeps the fresh list index and its `MacOsWindowSnapshot` together, including
+current bounds, minimized state and focus state. Future coordinate-input code
+must consume this single fresh result; it must not combine a newly resolved index
+with geometry cached in the original `WindowDescriptor`. It accepts only a unique, nonblank
 application-supplied AXIdentifier for this resolution; windows that only have a
 positional fallback remain discoverable but fail closed for subsequent operations.
 This prevents a reordered window list from silently redirecting an old window
@@ -94,17 +103,33 @@ control identifiers produced for the same process/window snapshot. It checks
 Accessibility trust again before each action and refuses disabled controls.
 
 The session re-resolves the parent window's unique AXIdentifier against the
-latest window list before each tree read and each semantic action. The action
-adapter resolves the snapshot's child-index path afresh for every operation, so
-native AX handles are never retained by the public control object. Child-path
-identity still depends on the current accessibility hierarchy; stronger
-element-level identity validation remains a separate safety requirement.
-A stale window or child path fails explicitly and callers must rediscover the
-window and controls. Unsupported AX operations surface as provider errors; there
-is no implicit keyboard or pointer fallback. Providers must advertise the
-corresponding semantic-control and control-value features before exposing these
-operations through a desktop session. The native adapter is covered by an
-injected-source contract test, but still needs live macOS validation.
+latest window list before each tree read and each semantic action. The bounded
+tree walker also captures each element's application-provided AXIdentifier when
+available. A semantic control handle can be created only when its target has a
+nonblank AXIdentifier that is unique within the current window tree; controls
+without one, or with a duplicated value, remain discoverable but are not actionable.
+
+Before dispatch, the catalog reads a fresh bounded tree and checks the original
+child path, semantic role/name and unique AXIdentifier. The session passes the
+window's unique app-provided AXIdentifier into the semantic handle. At the native
+action boundary, the adapter enumerates a fresh AXWindows array and resolves that
+exact window identifier, rejecting missing or duplicate matches; the previous
+window-list index is never used to authorize the target. It then resolves the
+child path within that window and reads AXIdentifier from the exact child
+AXUIElement immediately before performing focus, press or value assignment. It
+refuses missing or changed identifiers. This remains safe if the application
+reorders its window list between the catalog check and native dispatch. It also
+lets applications expose distinct controls with the same role and accessible
+name without relying on those labels as unique identity. Native AX handles are
+never retained by public control objects.
+
+AXIdentifier remains an application-provided identifier, not a guaranteed durable
+native handle. Applications may change or reuse it, and the Accessibility API
+does not provide an atomic compare-and-act operation. The provider therefore
+revalidates it at the action boundary and fails closed on missing, changed or
+ambiguous values. Unsupported AX operations surface as provider errors; there is
+no implicit keyboard or pointer fallback. Native behavior still requires live
+macOS validation. Generic CI includes injected CoreFoundation/Accessibility API fakes for the action adapter, covering successful resolution, changed or missing AXIdentifier rejection, and invalid-path rejection before native dispatch. These tests verify the adapter's control flow and resource boundary; they do not replace live macOS validation.
 
 ## Planned implementation sequence
 
@@ -113,7 +138,7 @@ injected-source contract test, but still needs live macOS validation.
 3. Window discovery through the Accessibility API, with explicit trust-state handling.
 4. Bounded semantic accessibility-tree traversal and control catalog mapping.
 5. Semantic focus, invoke and text-value actions through `DesktopControl`.
-6. Keyboard and pointer input as separately advertised fallback capabilities.
+6. Keyboard and pointer input as separately advertised fallback capabilities, only when the native dispatch mechanism can enforce the requested target scope. The macOS provider does not advertise either capability yet; a process-targeted event alone is not proof of a specific top-level window target.
 7. Screenshot evidence as a policy-controlled fallback.
 
 Native integration tests must run on macOS and remain separate from generic CI.

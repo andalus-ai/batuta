@@ -75,6 +75,15 @@ public final class MacOsWindowCatalog {
      * operations; positional fallback IDs are descriptive, not authority.
      */
     public int resolveWindowIndex(int processIdentifier, WindowDescriptor descriptor) {
+        return resolveWindow(processIdentifier, descriptor).index();
+    }
+
+    /**
+     * Resolves a descriptor against one fresh AX snapshot and returns the geometry
+     * and state from that same snapshot. Consumers must use this result rather than
+     * the descriptor's potentially stale bounds when validating coordinate input.
+     */
+    MacOsResolvedWindow resolveWindow(int processIdentifier, WindowDescriptor descriptor) {
         Objects.requireNonNull(descriptor, "descriptor");
         if (processIdentifier <= 0) {
             throw new IllegalArgumentException("processIdentifier must be positive");
@@ -98,7 +107,7 @@ public final class MacOsWindowCatalog {
                     .filter(value -> identifierCounts.getOrDefault(value, 0L) == 1L);
             if (identifier.isEmpty()) continue;
             WindowId currentId = new WindowId(processIdentifier + ":" + identifier.get());
-            if (currentId.equals(descriptor.id())) return index;
+            if (currentId.equals(descriptor.id())) return new MacOsResolvedWindow(index, snapshot);
         }
         throw new IllegalStateException(
                 "The window no longer has a unique Accessibility identifier; rediscover it before acting.");
