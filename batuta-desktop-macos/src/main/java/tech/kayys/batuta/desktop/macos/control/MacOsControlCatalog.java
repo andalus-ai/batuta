@@ -27,8 +27,27 @@ public final class MacOsControlCatalog {
         this(
                 () -> System.getProperty("os.name", "").toLowerCase().contains("mac"),
                 new tech.kayys.batuta.desktop.macos.diagnostics.MacOsAccessibilityTrustProbe()::check,
-                new MacOsAccessibilityTreeSourceAdapter(),
+                nativeTreeSource(),
                 MacOsAccessibilityControlActionSource::new);
+    }
+
+    private static MacOsAccessibilityTreeSource nativeTreeSource() {
+        return new MacOsAccessibilityTreeSource() {
+            @Override
+            public List<MacOsControlSnapshot> readTree(
+                    int processIdentifier, int windowIndex, MacOsAccessibilityTreeLimits limits) {
+                return new MacOsAccessibilityTreeSourceAdapter()
+                        .readTree(processIdentifier, windowIndex, limits);
+            }
+
+            @Override
+            public List<MacOsControlSnapshot> readTree(
+                    int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+                    MacOsAccessibilityTreeLimits limits) {
+                return new MacOsAccessibilityTreeSourceAdapter()
+                        .readTree(processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier, limits);
+            }
+        };
     }
 
     MacOsControlCatalog(
