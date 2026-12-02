@@ -27,8 +27,7 @@ public final class MacOsControlCatalog {
         this(
                 () -> System.getProperty("os.name", "").toLowerCase().contains("mac"),
                 new tech.kayys.batuta.desktop.macos.diagnostics.MacOsAccessibilityTrustProbe()::check,
-                (processIdentifier, windowIndex, limits) ->
-                        new MacOsAccessibilityTreeSourceAdapter().readTree(processIdentifier, windowIndex, limits),
+                new MacOsAccessibilityTreeSourceAdapter(),
                 MacOsAccessibilityControlActionSource::new);
     }
 
