@@ -58,9 +58,18 @@ public final class MacOsControlCatalog {
      */
     public List<ControlDescriptor> listControls(
             int processIdentifier, int windowIndex, MacOsAccessibilityTreeLimits limits) {
+        return listControls(processIdentifier, windowIndex, null, limits);
+    }
+
+    /** Lists controls from the fresh native window matching the supplied AXIdentifier. */
+    public List<ControlDescriptor> listControls(
+            int processIdentifier, int windowIndex, String expectedWindowAccessibilityIdentifier,
+            MacOsAccessibilityTreeLimits limits) {
         requireAccess(processIdentifier, windowIndex);
         Objects.requireNonNull(limits, "limits");
-        List<MacOsControlSnapshot> snapshots = source.readTree(processIdentifier, windowIndex, limits);
+        List<MacOsControlSnapshot> snapshots = expectedWindowAccessibilityIdentifier == null
+                ? source.readTree(processIdentifier, windowIndex, limits)
+                : source.readTree(processIdentifier, windowIndex, expectedWindowAccessibilityIdentifier, limits);
         if (snapshots.size() > limits.maxNodes()) {
             throw new IllegalStateException("Accessibility source exceeded the configured node limit.");
         }
