@@ -17,7 +17,6 @@ class MacOsAccessibilityControlActionSourceTest {
     private static final long WINDOW = 3;
     private static final long CHILDREN = 4;
     private static final long CONTROL = 5;
-    private static final long OTHER_WINDOW = 6;
 
     @Test
     void dispatchesOnlyAfterTheExactResolvedElementMatchesExpectedIdentifier() {
