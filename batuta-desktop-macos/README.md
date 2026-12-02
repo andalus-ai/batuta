@@ -94,6 +94,17 @@ AX position/size conversion is validated. Native AX behavior still requires
 validation on a macOS host, including applications with unusual accessibility
 hierarchies.
 
+For session-backed reads, the window is resolved from a fresh `AXWindows`
+enumeration by its unique application-provided `AXIdentifier`. The window-list
+index is retained only to scope provider-neutral control descriptor IDs; it is
+not used to select the native AXUIElement. Missing or duplicate identifiers fail
+closed before tree traversal. The same identity is passed through initial
+control-handle validation and every subsequent tree re-read, avoiding a
+time-of-check/time-of-use gap where a reordered list could redirect a read to a
+different window. The legacy index-only source method remains for compatibility
+with isolated provider tests and callers that do not have a stable window
+identity; the macOS session path uses the identity-bound overload.
+
 ## Semantic control actions
 
 `MacOsControlCatalog.control(pid, windowIndex, descriptor)` creates a handle that
