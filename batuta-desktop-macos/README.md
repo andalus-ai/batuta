@@ -140,7 +140,7 @@ does not provide an atomic compare-and-act operation. The provider therefore
 revalidates it at the action boundary and fails closed on missing, changed or
 ambiguous values. Unsupported AX operations surface as provider errors; there is
 no implicit keyboard or pointer fallback. Native behavior still requires live
-macOS validation. Generic CI includes injected CoreFoundation/Accessibility API fakes for the action adapter, covering successful resolution, changed or missing AXIdentifier rejection, and invalid-path rejection before native dispatch. These tests verify the adapter's control flow and resource boundary; they do not replace live macOS validation.
+macOS validation. Generic CI includes injected CoreFoundation/Accessibility API fakes for both tree reads and action dispatch. Tree tests cover window-list reordering and fail-closed behavior for missing or duplicate window identifiers; action tests cover successful resolution, changed or missing control AXIdentifier rejection, and invalid-path rejection before native dispatch. These tests verify adapter control flow and resource boundaries; they do not replace live macOS validation.
 
 ## Planned implementation sequence
 
