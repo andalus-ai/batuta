@@ -114,6 +114,38 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void releasesWindowIdentityValueAndTemporaryReferencesWhenDecodingThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnWindowIdentifierDecode = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("window identity decode failure");
+
+        assertThat(nativeApi.released).contains(
+                APPLICATION, WINDOWS, nativeApi.windowIdentifierPointer);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void releasesFirstRetainedCandidateWhenWindowIdentifierIsAmbiguous() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(
+                java.util.List.of("window-42", "window-42"));
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW);
+        assertThat(nativeApi.released.stream().filter(pointer -> pointer == WINDOW).count()).isEqualTo(1);
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesResolvedNativeReferencesWhenActionDispatchThrows() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.throwOnActionDispatch = true;
@@ -172,6 +204,8 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean throwOnActionDispatch;
         private boolean failChildrenReadWithOutput;
         private boolean throwOnChildCount;
+        private boolean throwOnWindowIdentifierDecode;
+        private long windowIdentifierPointer;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
@@ -198,7 +232,9 @@ class MacOsAccessibilityControlActionSourceTest {
             }
             if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXIdentifier".equals(name)) {
                 String windowId = address(element) == WINDOW ? "window-42" : "other-window";
-                value.setValue(createString(windowId));
+                Pointer identifier = createString(windowId);
+                if (address(element) == WINDOW) windowIdentifierPointer = address(identifier);
+                value.setValue(identifier);
                 return 0;
             }
             if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXChildren".equals(name)) {
@@ -257,6 +293,9 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public byte CFStringGetCString(Pointer value, byte[] buffer, long bufferSize, int encoding) {
+            if (throwOnWindowIdentifierDecode && address(value) == windowIdentifierPointer) {
+                throw new IllegalStateException("window identity decode failure");
+            }
             byte[] bytes = string(value).getBytes(StandardCharsets.UTF_8);
             if (bytes.length + 1 > buffer.length || bytes.length + 1 > bufferSize) return 0;
             System.arraycopy(bytes, 0, buffer, 0, bytes.length);
