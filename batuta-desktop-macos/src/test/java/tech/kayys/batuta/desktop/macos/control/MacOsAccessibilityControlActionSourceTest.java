@@ -141,6 +141,20 @@ class MacOsAccessibilityControlActionSourceTest {
         assertThat(nativeApi.released).doesNotHaveDuplicates();
     }
 
+    @Test
+    void releasesWindowAndChildArrayWhenChildEnumerationThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnChildCount = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("child enumeration failure");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW, CHILDREN);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+    }
+
     private static MacOsAccessibilityControlActionSource source(FakeNative nativeApi) {
         return new MacOsAccessibilityControlActionSource(nativeApi, nativeApi);
     }
@@ -157,6 +171,7 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean performedAction;
         private boolean throwOnActionDispatch;
         private boolean failChildrenReadWithOutput;
+        private boolean throwOnChildCount;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
@@ -253,6 +268,9 @@ class MacOsAccessibilityControlActionSourceTest {
         public long CFArrayGetCount(Pointer array) {
             long address = address(array);
             if (address == WINDOWS) return windowIdentifiers.size();
+            if (address == CHILDREN && throwOnChildCount) {
+                throw new IllegalStateException("child enumeration failure");
+            }
             if (address == CHILDREN) return 1;
             return 0;
         }
