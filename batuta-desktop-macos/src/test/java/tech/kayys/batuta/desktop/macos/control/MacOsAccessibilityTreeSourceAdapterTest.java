@@ -84,7 +84,10 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private final Map<Long, String> strings = new HashMap<>();
         private final List<Long> retained = new ArrayList<>();
         private long nextPointer = 100;
-        private int childrenReads;\n        private boolean failStringDecode;\n        private long lastDecodedPointer;\n        private final List<Long> released = new ArrayList<>();
+        private int childrenReads;
+        private boolean failStringDecode;
+        private long lastDecodedPointer;
+        private final List<Long> released = new ArrayList<>();
 
         private FakeNative(List<String> windowIdentifiers) {
             this.windowIdentifiers = windowIdentifiers;
