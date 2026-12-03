@@ -127,6 +127,20 @@ class MacOsAccessibilityControlActionSourceTest {
         assertThat(nativeApi.released).doesNotHaveDuplicates();
     }
 
+    @Test
+    void releasesUnexpectedOutputPointerWhenAttributeReadFails() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.failChildrenReadWithOutput = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("status 1");
+
+        assertThat(nativeApi.released).contains(77L, APPLICATION, WINDOWS, WINDOW);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+    }
+
     private static MacOsAccessibilityControlActionSource source(FakeNative nativeApi) {
         return new MacOsAccessibilityControlActionSource(nativeApi, nativeApi);
     }
@@ -142,6 +156,7 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean applicationCreated;
         private boolean performedAction;
         private boolean throwOnActionDispatch;
+        private boolean failChildrenReadWithOutput;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
@@ -173,6 +188,10 @@ class MacOsAccessibilityControlActionSourceTest {
             }
             if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXChildren".equals(name)) {
                 controlParent = address(element);
+                if (failChildrenReadWithOutput) {
+                    value.setValue(pointer(77));
+                    return 1;
+                }
                 value.setValue(pointer(CHILDREN));
                 return 0;
             }

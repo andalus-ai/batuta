@@ -77,6 +77,20 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         assertThat(nativeApi.released).contains(APPLICATION, WINDOWS);
     }
 
+    @Test
+    void releasesUnexpectedOutputPointerWhenAttributeReadFails() {
+        FakeNative nativeApi = new FakeNative(List.of("target"));
+        nativeApi.failChildrenReadWithOutput = true;
+        var adapter = new MacOsAccessibilityTreeSourceAdapter(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> adapter.readTree(
+                42, 0, "target", MacOsAccessibilityTreeLimits.DEFAULT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("status -25200");
+
+        assertThat(nativeApi.released).contains(77L, APPLICATION, WINDOWS);
+    }
+
     private static final class FakeNative implements
             MacOsAccessibilityTreeSourceAdapter.AccessibilityApi,
             MacOsAccessibilityTreeSourceAdapter.CoreFoundation {
@@ -86,6 +100,7 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private long nextPointer = 100;
         private int childrenReads;
         private boolean failStringDecode;
+        private boolean failChildrenReadWithOutput;
         private long lastDecodedPointer;
         private final List<Long> released = new ArrayList<>();
 
@@ -125,6 +140,10 @@ class MacOsAccessibilityTreeSourceAdapterTest {
             }
             if ((target == TARGET_WINDOW || target == OTHER_WINDOW) && name.equals("AXChildren")) {
                 childrenReads++;
+                if (failChildrenReadWithOutput) {
+                    value.setValue(pointer(77));
+                    return -25200;
+                }
             }
             return -25212;
         }
