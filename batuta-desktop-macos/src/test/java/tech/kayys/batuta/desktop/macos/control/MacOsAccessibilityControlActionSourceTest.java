@@ -113,6 +113,20 @@ class MacOsAccessibilityControlActionSourceTest {
         assertThat(nativeApi.performedAction).isFalse();
     }
 
+    @Test
+    void releasesResolvedNativeReferencesWhenActionDispatchThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnActionDispatch = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("dispatch failure");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW, CHILDREN, CONTROL);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+    }
+
     private static MacOsAccessibilityControlActionSource source(FakeNative nativeApi) {
         return new MacOsAccessibilityControlActionSource(nativeApi, nativeApi);
     }
@@ -127,6 +141,8 @@ class MacOsAccessibilityControlActionSourceTest {
         private long nextPointer = 100;
         private boolean applicationCreated;
         private boolean performedAction;
+        private boolean throwOnActionDispatch;
+        private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
         private final java.util.List<Long> attributeTargets = new java.util.ArrayList<>();
@@ -178,6 +194,7 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public int AXUIElementPerformAction(Pointer element, Pointer action) {
+            if (throwOnActionDispatch) throw new IllegalStateException("dispatch failure");
             performedAction = true;
             actionTarget = address(element);
             performedActionName = string(action);
@@ -241,7 +258,7 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public void CFRelease(Pointer value) {
-            // Fake pointers are stable test fixtures; no native memory is allocated.
+            released.add(address(value));
         }
 
         private Pointer createString(String value) {
