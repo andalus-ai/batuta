@@ -140,7 +140,9 @@ class MacOsAccessibilityControlActionSourceTest {
         private long controlParent;
         private long nextPointer = 100;
         private boolean applicationCreated;
-        private boolean performedAction;\n        private boolean throwOnActionDispatch;\n        private final java.util.List<Long> released = new java.util.ArrayList<>();
+        private boolean performedAction;
+        private boolean throwOnActionDispatch;
+        private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
         private final java.util.List<Long> attributeTargets = new java.util.ArrayList<>();
