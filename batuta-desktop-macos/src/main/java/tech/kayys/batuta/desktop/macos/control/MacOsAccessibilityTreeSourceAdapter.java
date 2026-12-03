@@ -201,7 +201,11 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
         try {
             PointerByReference resultValue = new PointerByReference();
             int status = ax.AXUIElementCopyAttributeValue(element, key, resultValue);
-            if (status == AX_SUCCESS) return resultValue.getValue();
+            Pointer copiedValue = resultValue.getValue();
+            if (status == AX_SUCCESS) return copiedValue;
+            // Defensive: AX normally leaves the out-parameter null on failure, but
+            // release it if an implementation populated it before returning an error.
+            release(copiedValue);
             if (status == AX_ERROR_NO_VALUE) return Pointer.NULL;
             if (status == AX_ERROR_API_DISABLED) {
                 throw new IllegalStateException(

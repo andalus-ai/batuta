@@ -113,6 +113,97 @@ class MacOsAccessibilityControlActionSourceTest {
         assertThat(nativeApi.performedAction).isFalse();
     }
 
+    @Test
+    void releasesWindowIdentityValueAndTemporaryReferencesWhenDecodingThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnWindowIdentifierDecode = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("window identity decode failure");
+
+        assertThat(nativeApi.released).contains(
+                APPLICATION, WINDOWS, nativeApi.windowIdentifierPointer);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void releasesFirstRetainedCandidateWhenWindowIdentifierIsAmbiguous() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(
+                java.util.List.of("window-42", "window-42"));
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW);
+        assertThat(nativeApi.released.stream().filter(pointer -> pointer == WINDOW).count()).isEqualTo(1);
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void releasesPreviouslyRetainedWindowWhenLaterWindowIdentityReadFails() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(
+                java.util.List.of("window-42", "other-window"));
+        nativeApi.failOtherWindowIdentityReadWithOutput = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("status 1");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW, 78L);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void releasesResolvedNativeReferencesWhenActionDispatchThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnActionDispatch = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("dispatch failure");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW, CHILDREN, CONTROL);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void releasesUnexpectedOutputPointerWhenAttributeReadFails() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.failChildrenReadWithOutput = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("status 1");
+
+        assertThat(nativeApi.released).contains(77L, APPLICATION, WINDOWS, WINDOW);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void releasesWindowAndChildArrayWhenChildEnumerationThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnChildCount = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("child enumeration failure");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW, CHILDREN);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+    }
+
     private static MacOsAccessibilityControlActionSource source(FakeNative nativeApi) {
         return new MacOsAccessibilityControlActionSource(nativeApi, nativeApi);
     }
@@ -127,6 +218,13 @@ class MacOsAccessibilityControlActionSourceTest {
         private long nextPointer = 100;
         private boolean applicationCreated;
         private boolean performedAction;
+        private boolean throwOnActionDispatch;
+        private boolean failChildrenReadWithOutput;
+        private boolean throwOnChildCount;
+        private boolean throwOnWindowIdentifierDecode;
+        private boolean failOtherWindowIdentityReadWithOutput;
+        private long windowIdentifierPointer;
+        private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
         private final java.util.List<Long> attributeTargets = new java.util.ArrayList<>();
@@ -151,12 +249,22 @@ class MacOsAccessibilityControlActionSourceTest {
                 return 0;
             }
             if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXIdentifier".equals(name)) {
+                if (address(element) == OTHER_WINDOW && failOtherWindowIdentityReadWithOutput) {
+                    value.setValue(pointer(78));
+                    return 1;
+                }
                 String windowId = address(element) == WINDOW ? "window-42" : "other-window";
-                value.setValue(createString(windowId));
+                Pointer identifier = createString(windowId);
+                if (address(element) == WINDOW) windowIdentifierPointer = address(identifier);
+                value.setValue(identifier);
                 return 0;
             }
             if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXChildren".equals(name)) {
                 controlParent = address(element);
+                if (failChildrenReadWithOutput) {
+                    value.setValue(pointer(77));
+                    return 1;
+                }
                 value.setValue(pointer(CHILDREN));
                 return 0;
             }
@@ -178,6 +286,7 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public int AXUIElementPerformAction(Pointer element, Pointer action) {
+            if (throwOnActionDispatch) throw new IllegalStateException("dispatch failure");
             performedAction = true;
             actionTarget = address(element);
             performedActionName = string(action);
@@ -206,6 +315,9 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public byte CFStringGetCString(Pointer value, byte[] buffer, long bufferSize, int encoding) {
+            if (throwOnWindowIdentifierDecode && address(value) == windowIdentifierPointer) {
+                throw new IllegalStateException("window identity decode failure");
+            }
             byte[] bytes = string(value).getBytes(StandardCharsets.UTF_8);
             if (bytes.length + 1 > buffer.length || bytes.length + 1 > bufferSize) return 0;
             System.arraycopy(bytes, 0, buffer, 0, bytes.length);
@@ -217,6 +329,9 @@ class MacOsAccessibilityControlActionSourceTest {
         public long CFArrayGetCount(Pointer array) {
             long address = address(array);
             if (address == WINDOWS) return windowIdentifiers.size();
+            if (address == CHILDREN && throwOnChildCount) {
+                throw new IllegalStateException("child enumeration failure");
+            }
             if (address == CHILDREN) return 1;
             return 0;
         }
@@ -241,7 +356,7 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public void CFRelease(Pointer value) {
-            // Fake pointers are stable test fixtures; no native memory is allocated.
+            released.add(address(value));
         }
 
         private Pointer createString(String value) {
