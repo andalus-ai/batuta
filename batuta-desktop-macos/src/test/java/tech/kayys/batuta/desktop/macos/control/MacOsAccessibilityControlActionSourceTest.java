@@ -155,7 +155,8 @@ class MacOsAccessibilityControlActionSourceTest {
         private long nextPointer = 100;
         private boolean applicationCreated;
         private boolean performedAction;
-        private boolean throwOnActionDispatch;\n        private boolean failChildrenReadWithOutput;
+        private boolean throwOnActionDispatch;
+        private boolean failChildrenReadWithOutput;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
