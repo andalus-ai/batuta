@@ -91,6 +91,20 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         assertThat(nativeApi.released).contains(77L, APPLICATION, WINDOWS);
     }
 
+    @Test
+    void releasesApplicationAndWindowArrayWhenWindowEnumerationThrows() {
+        FakeNative nativeApi = new FakeNative(List.of("target"));
+        nativeApi.throwOnWindowLookup = true;
+        var adapter = new MacOsAccessibilityTreeSourceAdapter(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> adapter.readTree(
+                42, 0, "target", MacOsAccessibilityTreeLimits.DEFAULT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("window enumeration failure");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS);
+    }
+
     private static final class FakeNative implements
             MacOsAccessibilityTreeSourceAdapter.AccessibilityApi,
             MacOsAccessibilityTreeSourceAdapter.CoreFoundation {
@@ -101,6 +115,7 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private int childrenReads;
         private boolean failStringDecode;
         private boolean failChildrenReadWithOutput;
+        private boolean throwOnWindowLookup;
         private long lastDecodedPointer;
         private final List<Long> released = new ArrayList<>();
 
@@ -169,6 +184,9 @@ class MacOsAccessibilityTreeSourceAdapterTest {
 
         @Override
         public Pointer CFArrayGetValueAtIndex(Pointer array, long index) {
+            if (address(array) == WINDOWS && throwOnWindowLookup) {
+                throw new IllegalStateException("window enumeration failure");
+            }
             if (address(array) != WINDOWS || index < 0 || index >= windowIdentifiers.size()) return Pointer.NULL;
             return pointer(windowIdentifiers.get((int) index).equals("target") ? TARGET_WINDOW : OTHER_WINDOW);
         }
