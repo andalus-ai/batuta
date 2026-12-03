@@ -146,6 +146,23 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void releasesPreviouslyRetainedWindowWhenLaterWindowIdentityReadFails() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.windowIdentifiers = new java.util.ArrayList<>(
+                java.util.List.of("window-42", "other-window"));
+        nativeApi.failOtherWindowIdentityReadWithOutput = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("status 1");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, WINDOW, 78L);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesResolvedNativeReferencesWhenActionDispatchThrows() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.throwOnActionDispatch = true;
@@ -205,6 +222,7 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean failChildrenReadWithOutput;
         private boolean throwOnChildCount;
         private boolean throwOnWindowIdentifierDecode;
+        private boolean failOtherWindowIdentityReadWithOutput;
         private long windowIdentifierPointer;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
@@ -231,6 +249,10 @@ class MacOsAccessibilityControlActionSourceTest {
                 return 0;
             }
             if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXIdentifier".equals(name)) {
+                if (address(element) == OTHER_WINDOW && failOtherWindowIdentityReadWithOutput) {
+                    value.setValue(pointer(78));
+                    return 1;
+                }
                 String windowId = address(element) == WINDOW ? "window-42" : "other-window";
                 Pointer identifier = createString(windowId);
                 if (address(element) == WINDOW) windowIdentifierPointer = address(identifier);
