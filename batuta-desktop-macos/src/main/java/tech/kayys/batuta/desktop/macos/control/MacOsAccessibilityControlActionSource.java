@@ -168,9 +168,15 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         try {
             PointerByReference result = new PointerByReference();
             int status = ax.AXUIElementCopyAttributeValue(element, key, result);
-            if (status == -25212) return Optional.empty();
-            requireSuccess(status, "read " + name);
             Pointer value = result.getValue();
+            if (status == -25212) {
+                release(value);
+                return Optional.empty();
+            }
+            if (status != AX_SUCCESS) {
+                release(value);
+                requireSuccess(status, "read " + name);
+            }
             requirePointer(value, "macOS returned no value for Accessibility attribute " + name + ".");
             try {
                 if (cf.CFGetTypeID(value) != cf.CFStringGetTypeID()) return Optional.empty();
