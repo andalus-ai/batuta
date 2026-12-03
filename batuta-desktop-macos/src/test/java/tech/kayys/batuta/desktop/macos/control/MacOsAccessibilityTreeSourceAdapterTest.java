@@ -61,6 +61,22 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         assertThat(nativeApi.childrenReads).isZero();
     }
 
+    @Test
+    void releasesCopiedAttributeWhenStringDecodingThrows() {
+        FakeNative nativeApi = new FakeNative(List.of("target"));
+        nativeApi.failStringDecode = true;
+        var adapter = new MacOsAccessibilityTreeSourceAdapter(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> adapter.readTree(
+                42, 0, "target", MacOsAccessibilityTreeLimits.DEFAULT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("decode failure");
+
+        assertThat(nativeApi.lastDecodedPointer).isNotZero();
+        assertThat(nativeApi.released).contains(nativeApi.lastDecodedPointer);
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS);
+    }
+
     private static final class FakeNative implements
             MacOsAccessibilityTreeSourceAdapter.AccessibilityApi,
             MacOsAccessibilityTreeSourceAdapter.CoreFoundation {
@@ -68,7 +84,7 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private final Map<Long, String> strings = new HashMap<>();
         private final List<Long> retained = new ArrayList<>();
         private long nextPointer = 100;
-        private int childrenReads;
+        private int childrenReads;\n        private boolean failStringDecode;\n        private long lastDecodedPointer;\n        private final List<Long> released = new ArrayList<>();
 
         private FakeNative(List<String> windowIdentifiers) {
             this.windowIdentifiers = windowIdentifiers;
@@ -117,6 +133,8 @@ class MacOsAccessibilityTreeSourceAdapterTest {
 
         @Override
         public byte CFStringGetCString(Pointer value, byte[] buffer, long bufferSize, int encoding) {
+            lastDecodedPointer = address(value);
+            if (failStringDecode) throw new IllegalStateException("decode failure");
             byte[] bytes = string(value).getBytes(StandardCharsets.UTF_8);
             if (bytes.length + 1 > buffer.length || bytes.length + 1 > bufferSize) return 0;
             System.arraycopy(bytes, 0, buffer, 0, bytes.length);
@@ -143,7 +161,7 @@ class MacOsAccessibilityTreeSourceAdapterTest {
             return value;
         }
 
-        @Override public void CFRelease(Pointer value) { }
+        @Override public void CFRelease(Pointer value) { released.add(address(value)); }
 
         private Pointer createString(String value) {
             long address = nextPointer++;
