@@ -99,7 +99,8 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private final List<Long> retained = new ArrayList<>();
         private long nextPointer = 100;
         private int childrenReads;
-        private boolean failStringDecode;\n        private boolean failChildrenReadWithOutput;
+        private boolean failStringDecode;
+        private boolean failChildrenReadWithOutput;
         private long lastDecodedPointer;
         private final List<Long> released = new ArrayList<>();
 
