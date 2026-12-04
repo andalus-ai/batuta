@@ -146,6 +146,38 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void releasesWindowIdentityValueWhenStringTypeInspectionThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnStringTypeInspection = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("string type inspection failure");
+
+        assertThat(nativeApi.released).contains(
+                APPLICATION, WINDOWS, nativeApi.windowIdentifierPointer);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void releasesNonStringWindowIdentityValueBeforeRejectingWindow() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.returnNonStringWindowIdentifierType = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+
+        assertThat(nativeApi.released).contains(
+                APPLICATION, WINDOWS, nativeApi.windowIdentifierPointer);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesWindowIdentityValueWhenStringDecodingReturnsFalse() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.returnFalseOnWindowIdentifierDecode = true;
@@ -255,6 +287,8 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean throwOnChildCount;
         private boolean throwOnWindowIdentifierDecode;
         private boolean throwOnWindowIdentifierTypeInspection;
+        private boolean throwOnStringTypeInspection;
+        private boolean returnNonStringWindowIdentifierType;
         private boolean returnFalseOnWindowIdentifierDecode;
         private boolean failOtherWindowIdentityReadWithOutput;
         private long windowIdentifierPointer;
@@ -342,11 +376,15 @@ class MacOsAccessibilityControlActionSourceTest {
             if (throwOnWindowIdentifierTypeInspection && address(value) == windowIdentifierPointer) {
                 throw new IllegalStateException("window identity type inspection failure");
             }
+            if (returnNonStringWindowIdentifierType && address(value) == windowIdentifierPointer) return 2;
             return CFStringGetTypeID();
         }
 
         @Override
         public long CFStringGetTypeID() {
+            if (throwOnStringTypeInspection) {
+                throw new IllegalStateException("string type inspection failure");
+            }
             return 1;
         }
 
