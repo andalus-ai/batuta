@@ -114,6 +114,35 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void releasesApplicationWhenWindowAttributeKeyCreationThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnStringCreationFor = "AXWindows";
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("string creation failure");
+
+        assertThat(nativeApi.released).containsExactly(APPLICATION);
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void releasesWindowReferencesWhenIdentityAttributeKeyCreationThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnStringCreationFor = "AXIdentifier";
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("string creation failure");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesWindowIdentityValueAndTemporaryReferencesWhenDecodingThrows() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.throwOnWindowIdentifierDecode = true;
@@ -292,6 +321,7 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean returnFalseOnWindowIdentifierDecode;
         private boolean failOtherWindowIdentityReadWithOutput;
         private long windowIdentifierPointer;
+        private String throwOnStringCreationFor;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
@@ -363,6 +393,9 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public Pointer CFStringCreateWithCString(Pointer allocator, String value, int encoding) {
+            if (value.equals(throwOnStringCreationFor)) {
+                throw new IllegalStateException("string creation failure: " + value);
+            }
             return createString(value);
         }
 
