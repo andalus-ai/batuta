@@ -130,6 +130,22 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void releasesWindowIdentityValueWhenTypeInspectionThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnWindowIdentifierTypeInspection = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("window identity type inspection failure");
+
+        assertThat(nativeApi.released).contains(
+                APPLICATION, WINDOWS, nativeApi.windowIdentifierPointer);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesWindowIdentityValueWhenStringDecodingReturnsFalse() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.returnFalseOnWindowIdentifierDecode = true;
@@ -238,6 +254,7 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean failChildrenReadWithOutput;
         private boolean throwOnChildCount;
         private boolean throwOnWindowIdentifierDecode;
+        private boolean throwOnWindowIdentifierTypeInspection;
         private boolean returnFalseOnWindowIdentifierDecode;
         private boolean failOtherWindowIdentityReadWithOutput;
         private long windowIdentifierPointer;
@@ -322,6 +339,9 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public long CFGetTypeID(Pointer value) {
+            if (throwOnWindowIdentifierTypeInspection && address(value) == windowIdentifierPointer) {
+                throw new IllegalStateException("window identity type inspection failure");
+            }
             return CFStringGetTypeID();
         }
 
