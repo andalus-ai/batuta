@@ -130,6 +130,22 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void releasesWindowIdentityValueWhenStringDecodingReturnsFalse() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.returnFalseOnWindowIdentifierDecode = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("missing or ambiguous");
+
+        assertThat(nativeApi.released).contains(
+                APPLICATION, WINDOWS, nativeApi.windowIdentifierPointer);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesFirstRetainedCandidateWhenWindowIdentifierIsAmbiguous() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.windowIdentifiers = new java.util.ArrayList<>(
@@ -222,6 +238,7 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean failChildrenReadWithOutput;
         private boolean throwOnChildCount;
         private boolean throwOnWindowIdentifierDecode;
+        private boolean returnFalseOnWindowIdentifierDecode;
         private boolean failOtherWindowIdentityReadWithOutput;
         private long windowIdentifierPointer;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
@@ -318,6 +335,7 @@ class MacOsAccessibilityControlActionSourceTest {
             if (throwOnWindowIdentifierDecode && address(value) == windowIdentifierPointer) {
                 throw new IllegalStateException("window identity decode failure");
             }
+            if (returnFalseOnWindowIdentifierDecode && address(value) == windowIdentifierPointer) return 0;
             byte[] bytes = string(value).getBytes(StandardCharsets.UTF_8);
             if (bytes.length + 1 > buffer.length || bytes.length + 1 > bufferSize) return 0;
             System.arraycopy(bytes, 0, buffer, 0, bytes.length);
