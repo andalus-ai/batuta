@@ -284,6 +284,37 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void releasesUnexpectedOutputPointerWhenAttributeCopyThrowsAfterPopulatingIt() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnChildrenCopyAfterOutput = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("copy failure after output");
+
+        assertThat(nativeApi.released).contains(79L, APPLICATION, WINDOWS, WINDOW);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
+    void releasesWindowIdentityOutputWhenAttributeCopyThrowsAfterPopulatingIt() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnWindowIdentityCopyAfterOutput = true;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("copy failure after output");
+
+        assertThat(nativeApi.released).contains(
+                APPLICATION, WINDOWS, nativeApi.windowIdentifierPointer);
+        assertThat(nativeApi.released).doesNotHaveDuplicates();
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesWindowAndChildArrayWhenChildEnumerationThrows() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.throwOnChildCount = true;
@@ -320,6 +351,8 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean returnNonStringWindowIdentifierType;
         private boolean returnFalseOnWindowIdentifierDecode;
         private boolean failOtherWindowIdentityReadWithOutput;
+        private boolean throwOnChildrenCopyAfterOutput;
+        private boolean throwOnWindowIdentityCopyAfterOutput;
         private long windowIdentifierPointer;
         private String throwOnStringCreationFor;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
@@ -355,6 +388,9 @@ class MacOsAccessibilityControlActionSourceTest {
                 Pointer identifier = createString(windowId);
                 if (address(element) == WINDOW) windowIdentifierPointer = address(identifier);
                 value.setValue(identifier);
+                if (address(element) == WINDOW && throwOnWindowIdentityCopyAfterOutput) {
+                    throw new IllegalStateException("copy failure after output: AXIdentifier");
+                }
                 return 0;
             }
             if ((address(element) == WINDOW || address(element) == OTHER_WINDOW) && "AXChildren".equals(name)) {
@@ -364,6 +400,10 @@ class MacOsAccessibilityControlActionSourceTest {
                     return 1;
                 }
                 value.setValue(pointer(CHILDREN));
+                if (throwOnChildrenCopyAfterOutput) {
+                    value.setValue(pointer(79));
+                    throw new IllegalStateException("copy failure after output: AXChildren");
+                }
                 return 0;
             }
             if (address(element) == CONTROL && "AXIdentifier".equals(name) && controlIdentifier != null) {
