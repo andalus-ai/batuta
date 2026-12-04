@@ -223,6 +223,20 @@ class MacOsAccessibilityControlActionSourceTest {
     }
 
     @Test
+    void doesNotReleaseBorrowedWindowWhenRetainThrows() {
+        FakeNative nativeApi = new FakeNative("save-button");
+        nativeApi.throwOnRetainFor = WINDOW;
+
+        assertThatThrownBy(() -> source(nativeApi).invoke(
+                42, 0, "window-42", "0.0", "save-button"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("retain failure");
+
+        assertThat(nativeApi.released).containsExactly(APPLICATION, WINDOWS);
+        assertThat(nativeApi.performedAction).isFalse();
+    }
+
+    @Test
     void releasesFirstRetainedCandidateWhenWindowIdentifierIsAmbiguous() {
         FakeNative nativeApi = new FakeNative("save-button");
         nativeApi.windowIdentifiers = new java.util.ArrayList<>(
@@ -355,6 +369,7 @@ class MacOsAccessibilityControlActionSourceTest {
         private boolean throwOnWindowIdentityCopyAfterOutput;
         private long windowIdentifierPointer;
         private String throwOnStringCreationFor;
+        private long throwOnRetainFor = -1;
         private final java.util.List<Long> released = new java.util.ArrayList<>();
         private long actionTarget;
         private String performedActionName;
@@ -500,6 +515,9 @@ class MacOsAccessibilityControlActionSourceTest {
 
         @Override
         public Pointer CFRetain(Pointer value) {
+            if (address(value) == throwOnRetainFor) {
+                throw new IllegalStateException("retain failure");
+            }
             return value;
         }
 

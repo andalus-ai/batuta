@@ -114,8 +114,8 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
                     if (candidateIdentifier.filter(expectedWindowAccessibilityIdentifier::equals).isPresent()) {
                         matches++;
                         if (matches == 1) {
+                            cf.CFRetain(candidate);
                             current = candidate;
-                            cf.CFRetain(current);
                         }
                     }
                 }
