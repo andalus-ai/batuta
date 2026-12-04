@@ -167,7 +167,13 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         Pointer key = string(name);
         try {
             PointerByReference result = new PointerByReference();
-            int status = ax.AXUIElementCopyAttributeValue(element, key, result);
+            int status;
+            try {
+                status = ax.AXUIElementCopyAttributeValue(element, key, result);
+            } catch (RuntimeException | Error failure) {
+                release(result.getValue());
+                throw failure;
+            }
             Pointer value = result.getValue();
             if (status == -25212) {
                 release(value);
@@ -200,7 +206,13 @@ final class MacOsAccessibilityControlActionSource implements MacOsControlActionS
         Pointer key = string(name);
         try {
             PointerByReference result = new PointerByReference();
-            int status = ax.AXUIElementCopyAttributeValue(element, key, result);
+            int status;
+            try {
+                status = ax.AXUIElementCopyAttributeValue(element, key, result);
+            } catch (RuntimeException | Error failure) {
+                release(result.getValue());
+                throw failure;
+            }
             Pointer value = result.getValue();
             if (status != AX_SUCCESS) {
                 release(value);
