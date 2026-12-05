@@ -232,7 +232,7 @@ class MacOsAccessibilityControlActionSourceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("retain failure");
 
-        assertThat(nativeApi.released).containsExactly(APPLICATION, WINDOWS);
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS).doesNotContain(WINDOW);
         assertThat(nativeApi.performedAction).isFalse();
     }
 

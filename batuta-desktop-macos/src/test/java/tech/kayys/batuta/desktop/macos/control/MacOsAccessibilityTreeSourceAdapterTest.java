@@ -36,6 +36,20 @@ class MacOsAccessibilityTreeSourceAdapterTest {
     }
 
     @Test
+    void doesNotReleaseBorrowedWindowWhenRetainThrows() {
+        FakeNative nativeApi = new FakeNative(List.of("target"));
+        nativeApi.throwOnRetainFor = TARGET_WINDOW;
+        var adapter = new MacOsAccessibilityTreeSourceAdapter(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> adapter.readTree(
+                42, 0, "target", MacOsAccessibilityTreeLimits.DEFAULT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("retain failure");
+
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS).doesNotContain(TARGET_WINDOW);
+        assertThat(nativeApi.childrenReads).isZero();
+    }
+    @Test
     void rejectsDuplicateWindowIdentifiersBeforeWalkingAnyWindow() {
         FakeNative nativeApi = new FakeNative(List.of("target", "target"));
         var adapter = new MacOsAccessibilityTreeSourceAdapter(nativeApi, nativeApi);
@@ -116,6 +130,7 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private boolean failStringDecode;
         private boolean failChildrenReadWithOutput;
         private boolean throwOnWindowLookup;
+        private long throwOnRetainFor = -1;
         private long lastDecodedPointer;
         private final List<Long> released = new ArrayList<>();
 
@@ -197,6 +212,9 @@ class MacOsAccessibilityTreeSourceAdapterTest {
 
         @Override
         public Pointer CFRetain(Pointer value) {
+            if (address(value) == throwOnRetainFor) {
+                throw new IllegalStateException("retain failure");
+            }
             retained.add(address(value));
             return value;
         }
