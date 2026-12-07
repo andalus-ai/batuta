@@ -36,12 +36,12 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
     @Override
     public List<MacOsWindowSnapshot> listWindows(int processIdentifier) {
         Pointer application = ax.AXUIElementCreateApplication(processIdentifier);
-        if (application == null || Pointer.NULL.equals(application)) {
+        if (isNull(application)) {
             throw new IllegalStateException("macOS could not create an Accessibility reference for the application.");
         }
         try {
             Pointer windows = copyAttribute(application, "AXWindows");
-            if (windows == null || Pointer.NULL.equals(windows)) return List.of();
+            if (isNull(windows)) return List.of();
             try {
                 Pointer focused = copyAttribute(application, "AXFocusedWindow");
                 try {
@@ -67,7 +67,7 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
         Optional<String> identifier = readStringAttribute(window, "AXIdentifier")
                 .filter(value -> !value.isBlank());
         boolean minimized = readBooleanAttribute(window, "AXMinimized").orElse(false);
-        boolean focused = window != null && focusedWindow != null && !Pointer.NULL.equals(focusedWindow)
+        boolean focused = !isNull(window) && !isNull(focusedWindow)
                 && Pointer.nativeValue(window) == Pointer.nativeValue(focusedWindow);
         return new MacOsWindowSnapshot(title, focused, minimized, identifier, readBounds(window));
     }
@@ -82,7 +82,7 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
 
     private Optional<double[]> readGeometryAttribute(Pointer element, String name, int expectedType) {
         Pointer value = copyAttribute(element, name);
-        if (value == null || Pointer.NULL.equals(value)) return Optional.empty();
+        if (isNull(value)) return Optional.empty();
         try {
             if (ax.AXValueGetType(value) != expectedType) return Optional.empty();
             if (expectedType == AX_VALUE_CG_POINT) {
@@ -102,7 +102,7 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
 
     private Optional<String> readStringAttribute(Pointer element, String attributeName) {
         Pointer value = copyAttribute(element, attributeName);
-        if (value == null || Pointer.NULL.equals(value)) return Optional.empty();
+        if (isNull(value)) return Optional.empty();
         try {
             byte[] buffer = new byte[4096];
             if (cf.CFStringGetCString(value, buffer, buffer.length, UTF8_ENCODING) == 0) return Optional.empty();
@@ -116,7 +116,7 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
 
     private Optional<Boolean> readBooleanAttribute(Pointer element, String attributeName) {
         Pointer value = copyAttribute(element, attributeName);
-        if (value == null || Pointer.NULL.equals(value)) return Optional.empty();
+        if (isNull(value)) return Optional.empty();
         try {
             if (cf.CFGetTypeID(value) != cf.CFBooleanGetTypeID()) return Optional.empty();
             return Optional.of(cf.CFBooleanGetValue(value) != 0);
@@ -127,13 +127,21 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
 
     private Pointer copyAttribute(Pointer element, String attributeName) {
         Pointer attribute = cf.CFStringCreateWithCString(Pointer.NULL, attributeName, UTF8_ENCODING);
-        if (attribute == null || Pointer.NULL.equals(attribute)) {
+        if (isNull(attribute)) {
             throw new IllegalStateException("macOS could not create an Accessibility attribute key.");
         }
         try {
             PointerByReference value = new PointerByReference();
-            int result = ax.AXUIElementCopyAttributeValue(element, attribute, value);
-            if (result == AX_SUCCESS) return value.getValue();
+            int result;
+            try {
+                result = ax.AXUIElementCopyAttributeValue(element, attribute, value);
+            } catch (RuntimeException | Error failure) {
+                release(value.getValue());
+                throw failure;
+            }
+            Pointer copiedValue = value.getValue();
+            if (result == AX_SUCCESS) return copiedValue;
+            release(copiedValue);
             if (result == AX_ERROR_API_DISABLED) {
                 throw new IllegalStateException(
                         "macOS Accessibility access is disabled. Review Privacy & Security > Accessibility.");
@@ -145,8 +153,12 @@ final class MacOsAccessibilityWindowSource implements MacOsWindowSource {
         }
     }
 
+    private static boolean isNull(Pointer value) {
+        return value == null || Pointer.nativeValue(value) == 0L;
+    }
+
     private void release(Pointer value) {
-        if (value != null && !Pointer.NULL.equals(value)) cf.CFRelease(value);
+        if (!isNull(value)) cf.CFRelease(value);
     }
 
     @Structure.FieldOrder({"x", "y"})

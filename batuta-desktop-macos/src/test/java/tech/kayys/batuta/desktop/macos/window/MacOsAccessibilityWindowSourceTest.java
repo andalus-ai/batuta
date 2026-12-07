@@ -1,0 +1,103 @@
+package tech.kayys.batuta.desktop.macos.window;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.sun.jna.Pointer;
+import com.sun.jna.Structure;
+import com.sun.jna.ptr.PointerByReference;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** Verifies native output ownership without loading macOS frameworks. */
+class MacOsAccessibilityWindowSourceTest {
+    private static final long APPLICATION = 1;
+    private static final long UNEXPECTED_OUTPUT = 77;
+
+    @Test
+    void releasesUnexpectedOutputWhenAttributeCopyReturnsFailure() {
+        FakeNative nativeApi = new FakeNative();
+        nativeApi.copyMode = CopyMode.FAIL_AFTER_OUTPUT;
+        var source = new MacOsAccessibilityWindowSource(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> source.listWindows(42))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("could not read");
+
+        assertThat(nativeApi.released).contains(APPLICATION, nativeApi.attributeKeyAddress, UNEXPECTED_OUTPUT);
+    }
+
+    @Test
+    void releasesUnexpectedOutputWhenAttributeCopyThrowsAfterPopulatingIt() {
+        FakeNative nativeApi = new FakeNative();
+        nativeApi.copyMode = CopyMode.THROW_AFTER_OUTPUT;
+        var source = new MacOsAccessibilityWindowSource(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> source.listWindows(42))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("copy exception");
+
+        assertThat(nativeApi.released).contains(APPLICATION, ATTRIBUTE_KEY, UNEXPECTED_OUTPUT);
+    }
+
+    private enum CopyMode { FAIL_AFTER_OUTPUT, THROW_AFTER_OUTPUT }
+
+    private static final class FakeNative implements
+            MacOsAccessibilityWindowSource.AccessibilityApi,
+            MacOsAccessibilityWindowSource.CoreFoundation {
+        private final Map<Long, String> strings = new HashMap<>();
+        private final List<Long> released = new ArrayList<>();
+        private CopyMode copyMode;
+        private long nextPointer = 10;
+        private long attributeKeyAddress;
+
+        @Override
+        public Pointer AXUIElementCreateApplication(int processIdentifier) {
+            return pointer(APPLICATION);
+        }
+
+        @Override
+        public int AXUIElementCopyAttributeValue(Pointer element, Pointer attribute, PointerByReference value) {
+            if (!"AXWindows".equals(strings.get(address(attribute)))) {
+                throw new AssertionError("Unexpected attribute requested");
+            }
+            value.setValue(pointer(UNEXPECTED_OUTPUT));
+            if (copyMode == CopyMode.THROW_AFTER_OUTPUT) {
+                throw new IllegalStateException("copy exception");
+            }
+            return -25200;
+        }
+
+        @Override
+        public int AXValueGetType(Pointer value) { return 0; }
+
+        @Override
+        public byte AXValueGetValue(Pointer value, int type, Structure output) { return 0; }
+
+        @Override
+        public Pointer CFStringCreateWithCString(Pointer allocator, String value, int encoding) {
+            long address = nextPointer++;
+            strings.put(address, value);
+            attributeKeyAddress = address;
+            return pointer(address);
+        }
+
+        @Override
+        public byte CFStringGetCString(Pointer value, byte[] buffer, long bufferSize, int encoding) {
+            return 0;
+        }
+
+        @Override public long CFArrayGetCount(Pointer array) { return 0; }
+        @Override public Pointer CFArrayGetValueAtIndex(Pointer array, long index) { return Pointer.NULL; }
+        @Override public long CFGetTypeID(Pointer value) { return 0; }
+        @Override public long CFBooleanGetTypeID() { return 0; }
+        @Override public byte CFBooleanGetValue(Pointer value) { return 0; }
+        @Override public void CFRelease(Pointer value) { released.add(address(value)); }
+
+        private static Pointer pointer(long address) { return Pointer.createConstant(address); }
+        private static long address(Pointer pointer) { return Pointer.nativeValue(pointer); }
+    }
+}
