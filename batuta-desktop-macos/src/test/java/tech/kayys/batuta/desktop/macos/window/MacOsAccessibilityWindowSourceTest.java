@@ -40,7 +40,7 @@ class MacOsAccessibilityWindowSourceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("copy exception");
 
-        assertThat(nativeApi.released).contains(APPLICATION, ATTRIBUTE_KEY, UNEXPECTED_OUTPUT);
+        assertThat(nativeApi.released).contains(APPLICATION, nativeApi.attributeKeyAddress, UNEXPECTED_OUTPUT);
     }
 
     private enum CopyMode { FAIL_AFTER_OUTPUT, THROW_AFTER_OUTPUT }
