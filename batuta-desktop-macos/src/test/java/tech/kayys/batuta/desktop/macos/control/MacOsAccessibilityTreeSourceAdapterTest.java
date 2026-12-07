@@ -126,6 +126,20 @@ class MacOsAccessibilityTreeSourceAdapterTest {
     }
 
     @Test
+    void releasesUnexpectedOutputPointerWhenAttributeCopyThrowsAfterPopulatingIt() {
+        FakeNative nativeApi = new FakeNative(List.of("target"));
+        nativeApi.throwChildrenReadAfterOutput = true;
+        var adapter = new MacOsAccessibilityTreeSourceAdapter(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> adapter.readTree(
+                42, 0, "target", MacOsAccessibilityTreeLimits.DEFAULT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("copy exception");
+
+        assertThat(nativeApi.released).contains(78L, APPLICATION, WINDOWS, TARGET_WINDOW);
+    }
+
+    @Test
     void releasesApplicationAndWindowArrayWhenWindowEnumerationThrows() {
         FakeNative nativeApi = new FakeNative(List.of("target"));
         nativeApi.throwOnWindowLookup = true;
@@ -149,6 +163,7 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private int childrenReads;
         private boolean failStringDecode;
         private boolean failChildrenReadWithOutput;
+        private boolean throwChildrenReadAfterOutput;
         private boolean throwOnWindowLookup;
         private long throwOnRetainFor = -1;
         private List<Long> childPointers = List.of();
@@ -194,6 +209,10 @@ class MacOsAccessibilityTreeSourceAdapterTest {
                 if (failChildrenReadWithOutput) {
                     value.setValue(pointer(77));
                     return -25200;
+                }
+                if (throwChildrenReadAfterOutput) {
+                    value.setValue(pointer(78));
+                    throw new IllegalStateException("copy exception");
                 }
                 if (!childPointers.isEmpty()) {
                     value.setValue(pointer(CHILDREN));
