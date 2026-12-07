@@ -200,7 +200,15 @@ final class MacOsAccessibilityTreeSourceAdapter implements MacOsAccessibilityTre
         requirePointer(key, "macOS could not create an Accessibility attribute key.");
         try {
             PointerByReference resultValue = new PointerByReference();
-            int status = ax.AXUIElementCopyAttributeValue(element, key, resultValue);
+            int status;
+            try {
+                status = ax.AXUIElementCopyAttributeValue(element, key, resultValue);
+            } catch (RuntimeException | Error failure) {
+                // A native binding may populate the out-parameter before throwing.
+                // The caller never receives that value, so release it here.
+                release(resultValue.getValue());
+                throw failure;
+            }
             Pointer copiedValue = resultValue.getValue();
             if (status == AX_SUCCESS) return copiedValue;
             // Defensive: AX normally leaves the out-parameter null on failure, but
