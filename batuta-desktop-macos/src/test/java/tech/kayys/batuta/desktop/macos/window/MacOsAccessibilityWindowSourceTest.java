@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 /** Verifies native output ownership without loading macOS frameworks. */
 class MacOsAccessibilityWindowSourceTest {
     private static final long APPLICATION = 1;
-    private static final long ATTRIBUTE_KEY = 2;
     private static final long UNEXPECTED_OUTPUT = 77;
 
     @Test
@@ -28,7 +27,7 @@ class MacOsAccessibilityWindowSourceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("could not read");
 
-        assertThat(nativeApi.released).contains(APPLICATION, ATTRIBUTE_KEY, UNEXPECTED_OUTPUT);
+        assertThat(nativeApi.released).contains(APPLICATION, nativeApi.attributeKeyAddress, UNEXPECTED_OUTPUT);
     }
 
     @Test
@@ -53,6 +52,7 @@ class MacOsAccessibilityWindowSourceTest {
         private final List<Long> released = new ArrayList<>();
         private CopyMode copyMode;
         private long nextPointer = 10;
+        private long attributeKeyAddress;
 
         @Override
         public Pointer AXUIElementCreateApplication(int processIdentifier) {
@@ -81,6 +81,7 @@ class MacOsAccessibilityWindowSourceTest {
         public Pointer CFStringCreateWithCString(Pointer allocator, String value, int encoding) {
             long address = nextPointer++;
             strings.put(address, value);
+            attributeKeyAddress = address;
             return pointer(address);
         }
 
