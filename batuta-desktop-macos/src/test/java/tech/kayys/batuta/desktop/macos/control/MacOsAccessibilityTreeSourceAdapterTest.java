@@ -18,6 +18,9 @@ class MacOsAccessibilityTreeSourceAdapterTest {
     private static final long WINDOWS = 2;
     private static final long TARGET_WINDOW = 3;
     private static final long OTHER_WINDOW = 4;
+    private static final long CHILDREN = 5;
+    private static final long FIRST_CHILD = 6;
+    private static final long SECOND_CHILD = 7;
 
     @Test
     void readsTheWindowByIdentifierWhenTheNativeWindowOrderChanges() {
@@ -49,6 +52,23 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         assertThat(nativeApi.released).contains(APPLICATION, WINDOWS).doesNotContain(TARGET_WINDOW);
         assertThat(nativeApi.childrenReads).isZero();
     }
+    @Test
+    void releasesPreviouslyRetainedChildrenWhenLaterChildRetainThrows() {
+        FakeNative nativeApi = new FakeNative(List.of("target"));
+        nativeApi.childPointers = List.of(FIRST_CHILD, SECOND_CHILD);
+        nativeApi.throwOnRetainFor = SECOND_CHILD;
+        var adapter = new MacOsAccessibilityTreeSourceAdapter(nativeApi, nativeApi);
+
+        assertThatThrownBy(() -> adapter.readTree(
+                42, 0, "target", MacOsAccessibilityTreeLimits.DEFAULT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("retain failure");
+
+        assertThat(nativeApi.retained).contains(TARGET_WINDOW, FIRST_CHILD);
+        assertThat(nativeApi.released).contains(APPLICATION, WINDOWS, TARGET_WINDOW, CHILDREN, FIRST_CHILD)
+                .doesNotContain(SECOND_CHILD);
+    }
+
     @Test
     void rejectsDuplicateWindowIdentifiersBeforeWalkingAnyWindow() {
         FakeNative nativeApi = new FakeNative(List.of("target", "target"));
@@ -131,6 +151,7 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         private boolean failChildrenReadWithOutput;
         private boolean throwOnWindowLookup;
         private long throwOnRetainFor = -1;
+        private List<Long> childPointers = List.of();
         private long lastDecodedPointer;
         private final List<Long> released = new ArrayList<>();
 
@@ -174,6 +195,10 @@ class MacOsAccessibilityTreeSourceAdapterTest {
                     value.setValue(pointer(77));
                     return -25200;
                 }
+                if (!childPointers.isEmpty()) {
+                    value.setValue(pointer(CHILDREN));
+                    return 0;
+                }
             }
             return -25212;
         }
@@ -195,14 +220,21 @@ class MacOsAccessibilityTreeSourceAdapterTest {
         }
 
         @Override public long CFStringGetTypeID() { return 1; }
-        @Override public long CFArrayGetCount(Pointer array) { return windowIdentifiers.size(); }
+        @Override public long CFArrayGetCount(Pointer array) {
+            return address(array) == CHILDREN ? childPointers.size() : windowIdentifiers.size();
+        }
 
         @Override
         public Pointer CFArrayGetValueAtIndex(Pointer array, long index) {
             if (address(array) == WINDOWS && throwOnWindowLookup) {
                 throw new IllegalStateException("window enumeration failure");
             }
-            if (address(array) != WINDOWS || index < 0 || index >= windowIdentifiers.size()) return Pointer.NULL;
+            if (index < 0) return Pointer.NULL;
+            if (address(array) == CHILDREN) {
+                if (index >= childPointers.size()) return Pointer.NULL;
+                return pointer(childPointers.get((int) index));
+            }
+            if (address(array) != WINDOWS || index >= windowIdentifiers.size()) return Pointer.NULL;
             return pointer(windowIdentifiers.get((int) index).equals("target") ? TARGET_WINDOW : OTHER_WINDOW);
         }
 
