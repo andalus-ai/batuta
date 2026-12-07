@@ -27,7 +27,8 @@ class MacOsAccessibilityWindowSourceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("could not read");
 
-        assertThat(nativeApi.released).contains(APPLICATION, nativeApi.attributeKeyAddress, UNEXPECTED_OUTPUT);
+        assertThat(nativeApi.released).containsExactlyInAnyOrder(
+                APPLICATION, nativeApi.attributeKeyAddress, UNEXPECTED_OUTPUT);
     }
 
     @Test
