@@ -57,7 +57,7 @@ final class MacOsWorkspaceRunningApplicationSource implements MacOsRunningApplic
             throw new IllegalStateException(
                     "The macOS running-application catalog could not be queried.");
         } finally {
-            if (pool != null && !Pointer.NULL.equals(pool)) {
+            if (!isNullPointer(pool)) {
                 try {
                     sendPointer(msgSend, pool, selector(runtime, "drain"));
                 } catch (RuntimeException ignored) {
@@ -70,7 +70,7 @@ final class MacOsWorkspaceRunningApplicationSource implements MacOsRunningApplic
     private static Optional<String> readPath(
             Function msgSend, NativeLibrary runtime, Pointer application) {
         Pointer url = sendPointer(msgSend, application, selector(runtime, "executableURL"));
-        if (url == null || Pointer.NULL.equals(url)) return Optional.empty();
+        if (isNullPointer(url)) return Optional.empty();
         Pointer path = sendPointer(msgSend, url, selector(runtime, "path"));
         return stringValue(msgSend, runtime, path);
     }
@@ -82,11 +82,15 @@ final class MacOsWorkspaceRunningApplicationSource implements MacOsRunningApplic
 
     private static Optional<String> stringValue(
             Function msgSend, NativeLibrary runtime, Pointer stringObject) {
-        if (stringObject == null || Pointer.NULL.equals(stringObject)) return Optional.empty();
+        if (isNullPointer(stringObject)) return Optional.empty();
         Pointer utf8 = sendPointer(msgSend, stringObject, selector(runtime, "UTF8String"));
-        if (utf8 == null || Pointer.NULL.equals(utf8)) return Optional.empty();
+        if (isNullPointer(utf8)) return Optional.empty();
         String value = utf8.getString(0, StandardCharsets.UTF_8.name());
         return value.isBlank() ? Optional.empty() : Optional.of(value);
+    }
+
+    static boolean isNullPointer(Pointer pointer) {
+        return pointer == null || Pointer.nativeValue(pointer) == 0L;
     }
 
     private static Pointer selector(NativeLibrary runtime, String name) {
