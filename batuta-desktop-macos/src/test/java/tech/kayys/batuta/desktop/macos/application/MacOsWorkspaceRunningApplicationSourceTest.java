@@ -23,6 +23,34 @@ class MacOsWorkspaceRunningApplicationSourceTest {
     }
 
     @Test
+    void failsClearlyWhenAutoreleasePoolAllocationReturnsNull() {
+        FakeRuntime runtime = new FakeRuntime();
+        runtime.failPoolAllocation = true;
+
+        assertThatThrownBy(() ->
+                new MacOsWorkspaceRunningApplicationSource(runtime).listRunningApplications())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("The macOS running-application catalog could not be queried.")
+                .cause()
+                .hasMessage("The macOS running-application autorelease pool could not be initialized()");
+        assertThat(runtime.drainCalls).isZero();
+    }
+
+    @Test
+    void failsClearlyWhenAutoreleasePoolInitializationReturnsNull() {
+        FakeRuntime runtime = new FakeRuntime();
+        runtime.failPoolInitialization = true;
+
+        assertThatThrownBy(() ->
+                new MacOsWorkspaceRunningApplicationSource(runtime).listRunningApplications())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("The macOS running-application catalog could not be queried.")
+                .cause()
+                .hasMessage("The macOS running-application autorelease pool could not be initialized.");
+        assertThat(runtime.drainCalls).isZero();
+    }
+
+    @Test
     void drainsAutoreleasePoolAfterSuccessfulDiscovery() {
         FakeRuntime runtime = new FakeRuntime();
 
@@ -107,6 +135,8 @@ class MacOsWorkspaceRunningApplicationSourceTest {
         private int drainCalls;
         private boolean failEnumeration;
         private boolean failDrain;
+        private boolean failPoolAllocation;
+        private boolean failPoolInitialization;
 
         @Override
         public Pointer classForName(String name) {
@@ -124,8 +154,12 @@ class MacOsWorkspaceRunningApplicationSourceTest {
         public Pointer sendPointer(Pointer receiver, Pointer selector) {
             long target = address(receiver);
             String method = selectors.get(address(selector));
-            if (target == POOL_CLASS && "alloc".equals(method)) return pointer(POOL);
-            if (target == POOL && "init".equals(method)) return pointer(POOL);
+            if (target == POOL_CLASS && "alloc".equals(method)) {
+                return failPoolAllocation ? Pointer.NULL : pointer(POOL);
+            }
+            if (target == POOL && "init".equals(method)) {
+                return failPoolInitialization ? Pointer.NULL : pointer(POOL);
+            }
             if (target == POOL && "drain".equals(method)) {
                 drainCalls++;
                 if (failDrain) throw new IllegalStateException("drain failed");
