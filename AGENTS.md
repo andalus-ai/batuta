@@ -119,6 +119,7 @@ Avoid speculative framework layers, duplicate abstractions, giant facade classes
 - Release owned native references in `finally` blocks on success, early return and exceptions, including temporary CFString attribute keys and copied attribute values. If an AX copy call reports failure but unexpectedly populates its out-parameter, release that value before propagating or mapping the error.
 - Keep native pointers private to the provider boundary; never store them in public descriptors, snapshots, sessions or logs. Test ownership with injected CoreFoundation/Accessibility fakes that track retain/release behavior and throw at decoding, traversal and dispatch boundaries; such tests do not replace live macOS validation.
 - Bound Objective-C workspace discovery with an `NSAutoreleasePool`; drain an initialized pool exactly once on success and failure. Preserve the primary discovery failure and attach pool-drain failures as suppressed exceptions; report a drain failure when discovery otherwise succeeds. Keep the Objective-C runtime injectable so lifecycle tests run with fakes on non-macOS CI.
+- If Objective-C autorelease-pool allocation or initialization returns null, fail before querying `NSWorkspace`; do not attempt to drain a null or uninitialized pool.
 - Keep native macOS integration tests separate from generic CI and run them only on macOS.
 - Advertise only capabilities that are actually implemented and permission-available for the active session.
 
