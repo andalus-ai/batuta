@@ -2,6 +2,7 @@ package tech.kayys.batuta.desktop.macos.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.sun.jna.Pointer;
 import java.util.HashMap;
@@ -47,6 +48,26 @@ class MacOsWorkspaceRunningApplicationSourceTest {
                 .cause()
                 .hasMessage("runningApplications failed");
 
+        assertThat(runtime.drainCalls).isEqualTo(1);
+    }
+
+    @Test
+    void suppressesPoolDrainFailureWhenDiscoveryAlreadyFailed() {
+        FakeRuntime runtime = new FakeRuntime();
+        runtime.failEnumeration = true;
+        runtime.failDrain = true;
+
+        Throwable failure = catchThrowable(() ->
+                new MacOsWorkspaceRunningApplicationSource(runtime).listRunningApplications());
+
+        assertThat(failure)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("The macOS running-application catalog could not be queried.")
+                .hasCauseInstanceOf(IllegalStateException.class);
+        assertThat(failure.getSuppressed()).hasSize(1);
+        assertThat(failure.getSuppressed()[0])
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("drain failed");
         assertThat(runtime.drainCalls).isEqualTo(1);
     }
 
