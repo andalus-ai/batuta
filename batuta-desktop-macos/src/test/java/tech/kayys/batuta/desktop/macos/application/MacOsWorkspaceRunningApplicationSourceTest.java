@@ -32,7 +32,7 @@ class MacOsWorkspaceRunningApplicationSourceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("The macOS running-application catalog could not be queried.")
                 .cause()
-                .hasMessage("The macOS running-application autorelease pool could not be initialized()");
+                .hasMessage("The macOS running-application autorelease pool could not be initialized.");
         assertThat(runtime.drainCalls).isZero();
     }
 
