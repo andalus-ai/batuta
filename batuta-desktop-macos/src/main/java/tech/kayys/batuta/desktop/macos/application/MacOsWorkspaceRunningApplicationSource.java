@@ -40,6 +40,9 @@ final class MacOsWorkspaceRunningApplicationSource implements MacOsRunningApplic
             Pointer poolClass = runtime.classForName("NSAutoreleasePool");
             pool = runtime.sendPointer(poolClass, runtime.selector("alloc"));
             pool = runtime.sendPointer(pool, runtime.selector("init"));
+            if (isNullPointer(pool)) {
+                throw new IllegalStateException("The macOS running-application autorelease pool could not be initialized.");
+            }
 
             Pointer workspaceClass = runtime.classForName("NSWorkspace");
             Pointer workspace = runtime.sendPointer(
